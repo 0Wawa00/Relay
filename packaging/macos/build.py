@@ -38,9 +38,38 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     plist.write_bytes(plistlib.dumps(info))
     (contents / "MacOS/Electron").rename(contents / "MacOS/Relay")
     (resources / "default_app.asar").unlink(missing_ok=True)
+    iconset = Path(tmp) / "Relay.iconset"
+    iconset.mkdir()
+    subprocess.run(
+        [
+            "swift",
+            "-module-cache-path",
+            out / "swift-cache",
+            "packaging/macos/icon.swift",
+            iconset,
+        ],
+        check=True,
+    )
+    subprocess.run(
+        ["iconutil", "-c", "icns", iconset, "-o", resources / info["CFBundleIconFile"]],
+        check=True,
+    )
+    notices = resources / "Notices"
+    notices.mkdir()
+    for module in ("react", "react-dom", "lucide-react"):
+        shutil.copy2(
+            desktop / "node_modules" / module / "LICENSE", notices / f"{module}.txt"
+        )
+    scheduler = (desktop / "node_modules/react-dom").resolve().parent / "scheduler"
+    shutil.copy2(scheduler / "LICENSE", notices / "scheduler.txt")
     app = resources / "app"
     for folder in ("dist/main", "dist/preload", "ui"):
-        shutil.copytree(desktop / folder, app / folder)
+        if folder.startswith("dist/"):
+            target_dir = app / folder
+            target_dir.mkdir(parents=True)
+            shutil.copy2(desktop / folder / "index.cjs", target_dir)
+        else:
+            shutil.copytree(desktop / folder, app / folder)
     (app / "package.json").write_text(
         json.dumps({"name": "Relay", "version": "0.1.0", "main": "dist/main/index.cjs"})
     )
