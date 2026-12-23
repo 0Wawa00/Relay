@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 414" role="img" aria-labelledby="title desc">
+  <title id="title">Relay 本地工作区与规划中的 AI 接力</title>
+  <desc id="desc">桌面端通过本机管道访问 Python 服务，服务负责检查和版本管理，将任务存入 SQLite。群聊调度、外部执行和手机审批尚未接入。</desc>
+  <style>
+    text { font: 17px -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; fill: #494961 }
+    .label { font-size: 16px; font-weight: 600; letter-spacing: 1px; fill: #583ac7 }
+    .name { font-size: 22px; font-weight: 650; fill: #201d39 }
+    .card { fill: #fff; stroke: #d9d9eb; stroke-width: 1.5 }
+    .flow { stroke: #674add; stroke-width: 2.5; fill: none; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+  <rect width="960" height="414" rx="22" fill="#f6f6fd"/>
+  <circle cx="38" cy="36" r="6" fill="#674add"/>
+  <text x="54" y="42" class="label">桌面预览版 · 本机运行</text>
+  <rect x="28" y="66" width="230" height="180" rx="15" class="card"/>
+  <rect x="340" y="66" width="280" height="180" rx="15" fill="#ede9ff" stroke="#a08af2" stroke-width="1.5"/>
+  <rect x="702" y="66" width="230" height="180" rx="15" class="card"/>
+  <g class="flow">
+    <rect x="126" y="89" width="34" height="25" rx="4"/>
+    <path d="M143 115v6m-9 0h18 M474 89l-13 15 13 15m12-30 13 15-13 15"/>
+    <ellipse cx="817" cy="95" rx="16" ry="6"/>
+    <path d="M801 95v20c0 8 32 8 32 0V95m-32 10c0 8 32 8 32 0"/>
+    <path d="M271 157h56m-49-7-7 7 7 7m42-14 7 7-7 7 M633 157h56m-49-7-7 7 7 7m42-14 7 7-7 7"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="143" y="157" class="name">桌面工作区</text>
+    <text x="143" y="190">Electron · React · TS</text>
+    <text x="143" y="218">导入、对比与验收</text>
+    <text x="299" y="136">管道</text>
+    <text x="480" y="157" class="name">relayd</text>
+    <text x="480" y="190">Python 3.12</text>
+    <text x="480" y="218">副本检查、版本与复核</text>
+    <text x="661" y="136">读写</text>
+    <text x="817" y="157" class="name">本地存储</text>
+    <text x="817" y="190">SQLite</text>
+    <text x="817" y="218">快照、记录与复核依据</text>
+  </g>
+  <rect x="28" y="274" width="904" height="112" rx="15" stroke="#8784a1" stroke-width="1.5" stroke-dasharray="6 5" fill="none"/>
+  <text x="52" y="311" class="label" style="fill:#605e78">规划中 · 尚未接入桌面端</text>
+  <text x="52" y="354">群聊与 @ 点名</text>
+  <text x="268" y="354">策略调度与授权</text>
+  <text x="491" y="354">Code Agent / 模型 API</text>
+  <text x="774" y="354">手机远程审批</text>
+</svg>
