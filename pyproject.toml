@@ -1,0 +1,23 @@
+[project]
+name = "relayd"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+
+[project.scripts]
+relayd = "relayd.__main__:main"
+
+[build-system]
+requires = ["uv_build==0.12.7"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "services"
+
+[dependency-groups]
+dev = ["mypy>=1.18,<2", "pytest>=9,<10", "ruff>=0.14,<1"]
+
+[tool.mypy]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
