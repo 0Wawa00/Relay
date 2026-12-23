@@ -28,3 +28,9 @@ check: check-contracts
 	npm_config_offline=true pnpm --dir apps/desktop run lint
 	npm_config_offline=true pnpm --dir apps/desktop run build
 	npm_config_offline=true pnpm --dir apps/desktop run test
+
+.PHONY: package-macos
+package-macos: dependencies
+	@test -d apps/desktop/node_modules/electron/dist/Electron.app || node apps/desktop/node_modules/electron/install.js
+	pnpm --dir apps/desktop run build
+	.venv/bin/python packaging/macos/build.py

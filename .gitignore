@@ -32,3 +32,4 @@ __pycache__/
 /evidence/
 *.dmg
 *.pkg
+/apps/desktop/ui/
