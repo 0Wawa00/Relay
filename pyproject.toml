@@ -2,6 +2,9 @@
 name = "relayd"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.12,<3",
+]
 
 [project.scripts]
 relayd = "relayd.__main__:main"
@@ -14,10 +17,17 @@ build-backend = "uv_build"
 module-root = "services"
 
 [dependency-groups]
-dev = ["mypy>=1.18,<2", "pytest>=9,<10", "ruff>=0.14,<1"]
+dev = [
+    "datamodel-code-generator>=0.35,<1",
+    "jsonschema>=4.24,<5",
+    "mypy>=1.18,<2",
+    "pytest>=9,<10",
+    "ruff>=0.14,<1",
+    "types-jsonschema>=4.26.0.20261223",
+]
 
 [tool.mypy]
 strict = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit"]
+testpaths = ["tests/unit", "tests/contract"]

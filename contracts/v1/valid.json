@@ -1,0 +1,428 @@
+{
+  "probe": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "workspace.probe",
+    "params": {"schemaVersion": 1, "workspaceId": "ws-1"}
+  },
+  "bind": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "session.bind",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "sessionId": "s-1",
+      "role": "coder",
+      "expectedRevision": 0
+    }
+  },
+  "repair": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "requirement": "Keep the header when exporting an empty list.",
+      "reviewerBindingId": "b-1",
+      "mode": "repair_review",
+      "coderBindingId": "b-2"
+    }
+  },
+  "review": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "requirement": "Keep the header when exporting an empty list.",
+      "reviewerBindingId": "b-1",
+      "mode": "review_once"
+    }
+  },
+  "revise": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.revise",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "requirement": "Use UTF-8."
+    }
+  },
+  "takeOver": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.takeOver",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "targetRunId": "r-2",
+      "controlEpoch": 1
+    }
+  },
+  "pause": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.pause",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "targetRunId": "r-2",
+      "controlEpoch": 1
+    }
+  },
+  "cancel": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.cancel",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "targetRunId": "r-2",
+      "controlEpoch": 1
+    }
+  },
+  "resume": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.resume",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "controlEpoch": 2,
+      "snapshotId": "A2"
+    }
+  },
+  "extend": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.extendBudget",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "additionalRuns": 2
+    }
+  },
+  "attach": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "evidence.attach",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "snapshotId": "A2",
+      "evidenceId": "e-1"
+    }
+  },
+  "accept": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.accept",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "snapshotId": "A2",
+      "requirementId": "v1",
+      "reviewRunId": "r-2",
+      "evidenceDigest": "digest-1"
+    }
+  },
+  "return": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.return",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "snapshotId": "A2",
+      "requirementId": "v1",
+      "reviewRunId": "r-2",
+      "evidenceDigest": "digest-1",
+      "reason": "Missing header"
+    }
+  },
+  "get": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.get",
+    "params": {"schemaVersion": 1, "taskId": "task-1"}
+  },
+  "subscribe": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "events.subscribe",
+    "params": {"schemaVersion": 1, "taskId": "task-1", "lastSeq": 0}
+  },
+  "read": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "artifact.read",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "artifactId": "log-2",
+      "offset": 0,
+      "limit": 1024
+    }
+  },
+  "snapshot": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {
+      "schemaVersion": 1,
+      "summary": {
+        "taskId": "task-1",
+        "revision": 3,
+        "phase": "REVIEWING",
+        "control": "STOPPING",
+        "controlEpoch": 2
+      },
+      "mode": "repair_review",
+      "requirementId": "v1",
+      "snapshotId": "A2",
+      "runs": [{"runId": "r-2", "role": "reviewer", "status": "RUNNING"}],
+      "findingIds": ["f-1"],
+      "evidenceIds": ["e-1"],
+      "delivery": {"coder": "CONFIRMED", "reviewer": "QUEUED"},
+      "allowedActions": ["task.get"],
+      "lastSeq": 9
+    }
+  },
+  "receipt": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {"schemaVersion": 1, "commandId": "cmd-1", "taskId": "task-1", "revision": 3}
+  },
+  "binding": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {"schemaVersion": 1, "commandId": "cmd-1", "bindingId": "b-1", "bindingRevision": 1}
+  },
+  "subscription": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {"schemaVersion": 1, "taskId": "task-1", "lastSeq": 9}
+  },
+  "capabilities": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {"schemaVersion": 1, "workspaceId": "ws-1", "canWrite": false, "canReviewReadOnly": true}
+  },
+  "artifact": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {
+      "schemaVersion": 1,
+      "artifactId": "log-2",
+      "offset": 0,
+      "content": "line one\nline two",
+      "eof": true
+    }
+  },
+  "conflict": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "error": {
+      "code": -32003,
+      "message": "Task changed",
+      "data": {
+        "schemaVersion": 1,
+        "reason": "REVISION_CONFLICT",
+        "latest": {
+          "taskId": "task-1",
+          "revision": 3,
+          "phase": "REVIEWING",
+          "control": "STOPPING",
+          "controlEpoch": 2
+        }
+      }
+    }
+  },
+  "version": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "error": {
+      "code": -32001,
+      "message": "Unsupported version",
+      "data": {"schemaVersion": 1, "reason": "VERSION_MISMATCH"}
+    }
+  },
+  "ControlFrozen": {
+    "jsonrpc": "2.0",
+    "method": "task.event",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "seq": 9,
+      "revision": 3,
+      "controlEpoch": 2,
+      "runId": "r-2",
+      "event": "ControlFrozen"
+    }
+  },
+  "CancelRequested": {
+    "jsonrpc": "2.0",
+    "method": "task.event",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "seq": 10,
+      "revision": 4,
+      "controlEpoch": 2,
+      "runId": "r-2",
+      "event": "CancelRequested"
+    }
+  },
+  "RunTerminated": {
+    "jsonrpc": "2.0",
+    "method": "task.event",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "seq": 11,
+      "revision": 5,
+      "controlEpoch": 2,
+      "runId": "r-2",
+      "event": "RunTerminated"
+    }
+  },
+  "TakeoverReady": {
+    "jsonrpc": "2.0",
+    "method": "task.event",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "seq": 12,
+      "revision": 6,
+      "controlEpoch": 2,
+      "runId": "r-2",
+      "event": "TakeoverReady"
+    }
+  },
+  "run": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "role": "reviewer",
+    "scopeId": "scope-2"
+  },
+  "coder": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "coder.deliver",
+    "result": {
+      "summary": "Write the header first",
+      "changeIds": ["patch-2"],
+      "responses": [
+        {
+          "id": "f-1",
+          "state": "pending_review",
+          "explanation": "Added test",
+          "evidence": ["e-1"]
+        }
+      ],
+      "testIds": ["e-1"],
+      "limitations": []
+    }
+  },
+  "report": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "test": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "test.result",
+    "result": {
+      "profileId": "unit",
+      "command": "pytest",
+      "environment": "fixture",
+      "executorId": "local",
+      "status": "PASS",
+      "exitCode": 0,
+      "assertions": ["One header"],
+      "logId": "log-2"
+    }
+  },
+  "decision": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "user.decision",
+    "result": {
+      "action": "return",
+      "actorId": "user-1",
+      "objectId": "r-2",
+      "revision": 2,
+      "reason": "Duplicate header",
+      "scopeId": "scope-2"
+    }
+  }
+}

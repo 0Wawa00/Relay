@@ -1,0 +1,1121 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RelayMessage",
+  "oneOf": [
+    {"$ref": "#/definitions/DesktopRequest"},
+    {"$ref": "#/definitions/DesktopResponse"},
+    {"$ref": "#/definitions/TaskEvent"},
+    {"$ref": "#/definitions/RunContext"},
+    {"$ref": "#/definitions/DeliveryRecord"}
+  ],
+  "definitions": {
+    "SchemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "description": "Reject incompatible versions before scheduling work. Version 1 is an integer, never a boolean."
+    },
+    "Identifier": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "NonBlank": {"type": "string", "pattern": "\\S"},
+    "Counter": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "PositiveCount": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "Role": {"type": "string", "enum": ["coder", "reviewer"]},
+    "Mode": {"type": "string", "enum": ["repair_review", "review_once"]},
+    "Phase": {
+      "type": "string",
+      "enum": [
+        "READY",
+        "CODING",
+        "REVIEWING",
+        "REWORKING",
+        "VERIFYING",
+        "DELIVERING",
+        "AWAITING_ACCEPTANCE",
+        "COMPLETED",
+        "CANCELLED"
+      ]
+    },
+    "Control": {
+      "type": "string",
+      "enum": ["AUTO", "PAUSED", "WAITING_USER", "STOPPING", "HUMAN", "RECONCILING"]
+    },
+    "ProbeParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "workspaceId"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "workspaceId": {"$ref": "#/definitions/Identifier"}
+      }
+    },
+    "ProbeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["workspace.probe"]},
+        "params": {"$ref": "#/definitions/ProbeParams"}
+      }
+    },
+    "BindParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "commandId", "workspaceId", "sessionId", "role", "expectedRevision"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "workspaceId": {"$ref": "#/definitions/Identifier"},
+        "sessionId": {"$ref": "#/definitions/Identifier"},
+        "role": {"$ref": "#/definitions/Role"},
+        "expectedRevision": {"$ref": "#/definitions/Counter"}
+      }
+    },
+    "BindRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["session.bind"]},
+        "params": {"$ref": "#/definitions/BindParams"}
+      }
+    },
+    "RepairParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "commandId",
+        "workspaceId",
+        "requirement",
+        "reviewerBindingId",
+        "mode",
+        "coderBindingId"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "workspaceId": {"$ref": "#/definitions/Identifier"},
+        "requirement": {"$ref": "#/definitions/NonBlank"},
+        "reviewerBindingId": {"$ref": "#/definitions/Identifier"},
+        "mode": {"type": "string", "enum": ["repair_review"]},
+        "coderBindingId": {"$ref": "#/definitions/Identifier"}
+      }
+    },
+    "ReviewOnceParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "commandId",
+        "workspaceId",
+        "requirement",
+        "reviewerBindingId",
+        "mode"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "workspaceId": {"$ref": "#/definitions/Identifier"},
+        "requirement": {"$ref": "#/definitions/NonBlank"},
+        "reviewerBindingId": {"$ref": "#/definitions/Identifier"},
+        "mode": {"type": "string", "enum": ["review_once"]}
+      }
+    },
+    "CreateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.create"]},
+        "params": {
+          "oneOf": [{"$ref": "#/definitions/RepairParams"}, {"$ref": "#/definitions/ReviewOnceParams"}]
+        }
+      }
+    },
+    "ReviseParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "commandId", "taskId", "expectedRevision", "requirement"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "expectedRevision": {"$ref": "#/definitions/Counter"},
+        "requirement": {"$ref": "#/definitions/NonBlank"}
+      }
+    },
+    "ReviseRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.revise"]},
+        "params": {"$ref": "#/definitions/ReviseParams"}
+      }
+    },
+    "StopParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "commandId", "taskId", "targetRunId", "controlEpoch"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "targetRunId": {"$ref": "#/definitions/Identifier"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"}
+      },
+      "description": "Stop only the named run in the specified control epoch, independently of unrelated task revisions."
+    },
+    "PauseRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.pause"]},
+        "params": {"$ref": "#/definitions/StopParams"}
+      }
+    },
+    "TakeOverRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.takeOver"]},
+        "params": {"$ref": "#/definitions/StopParams"}
+      }
+    },
+    "CancelRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.cancel"]},
+        "params": {"$ref": "#/definitions/StopParams"}
+      }
+    },
+    "ResumeParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "commandId",
+        "taskId",
+        "expectedRevision",
+        "controlEpoch",
+        "snapshotId"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "expectedRevision": {"$ref": "#/definitions/Counter"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"}
+      }
+    },
+    "ResumeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.resume"]},
+        "params": {"$ref": "#/definitions/ResumeParams"}
+      }
+    },
+    "ExtendBudgetParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "commandId", "taskId", "expectedRevision", "additionalRuns"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "expectedRevision": {"$ref": "#/definitions/Counter"},
+        "additionalRuns": {"$ref": "#/definitions/PositiveCount"}
+      }
+    },
+    "ExtendBudgetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.extendBudget"]},
+        "params": {"$ref": "#/definitions/ExtendBudgetParams"}
+      }
+    },
+    "AttachEvidenceParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "commandId", "taskId", "expectedRevision", "snapshotId", "evidenceId"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "expectedRevision": {"$ref": "#/definitions/Counter"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "evidenceId": {"$ref": "#/definitions/Identifier"}
+      }
+    },
+    "AttachEvidenceRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["evidence.attach"]},
+        "params": {"$ref": "#/definitions/AttachEvidenceParams"}
+      }
+    },
+    "AcceptParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "commandId",
+        "taskId",
+        "expectedRevision",
+        "requirementId",
+        "snapshotId",
+        "reviewRunId",
+        "evidenceDigest"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "expectedRevision": {"$ref": "#/definitions/Counter"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "reviewRunId": {"$ref": "#/definitions/Identifier"},
+        "evidenceDigest": {"$ref": "#/definitions/Identifier"}
+      },
+      "description": "Revalidate the entire acceptance target against current task state in a single transaction."
+    },
+    "AcceptRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.accept"]},
+        "params": {"$ref": "#/definitions/AcceptParams"}
+      }
+    },
+    "ReturnParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "commandId",
+        "taskId",
+        "expectedRevision",
+        "requirementId",
+        "snapshotId",
+        "reviewRunId",
+        "evidenceDigest",
+        "reason"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "expectedRevision": {"$ref": "#/definitions/Counter"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "reviewRunId": {"$ref": "#/definitions/Identifier"},
+        "evidenceDigest": {"$ref": "#/definitions/Identifier"},
+        "reason": {"$ref": "#/definitions/NonBlank"}
+      }
+    },
+    "ReturnRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.return"]},
+        "params": {"$ref": "#/definitions/ReturnParams"}
+      }
+    },
+    "GetParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "taskId"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"}
+      }
+    },
+    "GetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["task.get"]},
+        "params": {"$ref": "#/definitions/GetParams"}
+      }
+    },
+    "SubscribeParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "taskId", "lastSeq"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "lastSeq": {"$ref": "#/definitions/Counter"}
+      }
+    },
+    "SubscribeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["events.subscribe"]},
+        "params": {"$ref": "#/definitions/SubscribeParams"}
+      }
+    },
+    "ReadArtifactParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "taskId", "artifactId", "offset", "limit"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "artifactId": {"$ref": "#/definitions/Identifier"},
+        "offset": {"$ref": "#/definitions/Counter"},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 65536}
+      }
+    },
+    "ReadArtifactRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "method": {"type": "string", "enum": ["artifact.read"]},
+        "params": {"$ref": "#/definitions/ReadArtifactParams"}
+      }
+    },
+    "DesktopRequest": {
+      "oneOf": [
+        {"$ref": "#/definitions/ProbeRequest"},
+        {"$ref": "#/definitions/BindRequest"},
+        {"$ref": "#/definitions/CreateRequest"},
+        {"$ref": "#/definitions/ReviseRequest"},
+        {"$ref": "#/definitions/PauseRequest"},
+        {"$ref": "#/definitions/TakeOverRequest"},
+        {"$ref": "#/definitions/CancelRequest"},
+        {"$ref": "#/definitions/ResumeRequest"},
+        {"$ref": "#/definitions/ExtendBudgetRequest"},
+        {"$ref": "#/definitions/AttachEvidenceRequest"},
+        {"$ref": "#/definitions/AcceptRequest"},
+        {"$ref": "#/definitions/ReturnRequest"},
+        {"$ref": "#/definitions/GetRequest"},
+        {"$ref": "#/definitions/SubscribeRequest"},
+        {"$ref": "#/definitions/ReadArtifactRequest"}
+      ],
+      "description": "Only these request envelopes are accepted on the desktop command endpoint. id identifies an RPC exchange. Reuse commandId for retries of the same mutation."
+    },
+    "Method": {
+      "type": "string",
+      "enum": [
+        "workspace.probe",
+        "session.bind",
+        "task.create",
+        "task.revise",
+        "task.pause",
+        "task.takeOver",
+        "task.cancel",
+        "task.resume",
+        "task.extendBudget",
+        "evidence.attach",
+        "task.accept",
+        "task.return",
+        "task.get",
+        "events.subscribe",
+        "artifact.read"
+      ]
+    },
+    "RunSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "role", "status"],
+      "properties": {
+        "runId": {"$ref": "#/definitions/Identifier"},
+        "role": {"$ref": "#/definitions/Role"},
+        "status": {
+          "type": "string",
+          "enum": ["PLANNED", "SUBMITTED", "RUNNING", "SUCCEEDED", "FAILED", "INTERRUPTED", "UNKNOWN"]
+        }
+      }
+    },
+    "DeliveryStatus": {
+      "type": "string",
+      "enum": ["PENDING", "QUEUED", "CONFIRMED", "MISMATCH", "UNKNOWN", "FAILED", "SUPPRESSED"]
+    },
+    "TaskSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId", "revision", "phase", "control", "controlEpoch"],
+      "properties": {
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "revision": {"$ref": "#/definitions/Counter"},
+        "phase": {"$ref": "#/definitions/Phase"},
+        "control": {"$ref": "#/definitions/Control"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"}
+      }
+    },
+    "TaskSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "summary",
+        "mode",
+        "requirementId",
+        "snapshotId",
+        "runs",
+        "findingIds",
+        "evidenceIds",
+        "delivery",
+        "allowedActions",
+        "lastSeq"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "summary": {"$ref": "#/definitions/TaskSummary"},
+        "mode": {"$ref": "#/definitions/Mode"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "runs": {"type": "array", "items": {"$ref": "#/definitions/RunSummary"}},
+        "findingIds": {"type": "array", "items": {"$ref": "#/definitions/Identifier"}},
+        "evidenceIds": {"type": "array", "items": {"$ref": "#/definitions/Identifier"}},
+        "delivery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["coder", "reviewer"],
+          "properties": {
+            "coder": {"$ref": "#/definitions/DeliveryStatus"},
+            "reviewer": {"$ref": "#/definitions/DeliveryStatus"}
+          }
+        },
+        "allowedActions": {"type": "array", "items": {"$ref": "#/definitions/Method"}},
+        "lastSeq": {"$ref": "#/definitions/Counter"}
+      }
+    },
+    "CommandReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "commandId", "taskId", "revision"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "revision": {"$ref": "#/definitions/Counter"}
+      },
+      "description": "Persistence acknowledgement only. Wait for a task event before assuming execution has stopped."
+    },
+    "BindingReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "commandId", "bindingId", "bindingRevision"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "commandId": {"$ref": "#/definitions/Identifier"},
+        "bindingId": {"$ref": "#/definitions/Identifier"},
+        "bindingRevision": {"$ref": "#/definitions/Counter"}
+      }
+    },
+    "Subscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "taskId", "lastSeq"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "lastSeq": {"$ref": "#/definitions/Counter"}
+      },
+      "description": "Replay events after the supplied cursor. Reload a snapshot if the server reports CURSOR_EXPIRED."
+    },
+    "Capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "workspaceId", "canWrite", "canReviewReadOnly"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "workspaceId": {"$ref": "#/definitions/Identifier"},
+        "canWrite": {"type": "boolean"},
+        "canReviewReadOnly": {"type": "boolean"}
+      }
+    },
+    "ArtifactPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "artifactId", "offset", "content", "eof"],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "artifactId": {"$ref": "#/definitions/Identifier"},
+        "offset": {"$ref": "#/definitions/Counter"},
+        "content": {"type": "string"},
+        "eof": {"type": "boolean"}
+      }
+    },
+    "Success": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "result"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"$ref": "#/definitions/Identifier"},
+        "result": {
+          "oneOf": [
+            {"$ref": "#/definitions/TaskSnapshot"},
+            {"$ref": "#/definitions/CommandReceipt"},
+            {"$ref": "#/definitions/BindingReceipt"},
+            {"$ref": "#/definitions/Subscription"},
+            {"$ref": "#/definitions/Capabilities"},
+            {"$ref": "#/definitions/ArtifactPage"}
+          ]
+        }
+      }
+    },
+    "InvalidRequestError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32600]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["INVALID_REQUEST"]}
+          }
+        }
+      }
+    },
+    "MethodNotFoundError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32601]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["METHOD_NOT_FOUND"]}
+          }
+        }
+      }
+    },
+    "InvalidParamsError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32602]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["INVALID_PARAMS"]}
+          }
+        }
+      }
+    },
+    "VersionMismatchError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32001]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["VERSION_MISMATCH"]}
+          }
+        }
+      }
+    },
+    "CommandIdConflictError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32002]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["COMMAND_ID_CONFLICT"]}
+          }
+        }
+      }
+    },
+    "RevisionConflictError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32003]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason", "latest"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["REVISION_CONFLICT"]},
+            "latest": {"$ref": "#/definitions/TaskSummary"}
+          }
+        }
+      }
+    },
+    "StaleControlError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32004]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["STALE_CONTROL"]}
+          }
+        }
+      }
+    },
+    "CursorExpiredError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32005]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["CURSOR_EXPIRED"]}
+          }
+        }
+      }
+    },
+    "PermissionDeniedError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32006]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["PERMISSION_DENIED"]}
+          }
+        }
+      }
+    },
+    "StaleAcceptanceError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32007]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["STALE_ACCEPTANCE"]}
+          }
+        }
+      }
+    },
+    "NotFoundError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "data"],
+      "properties": {
+        "code": {"type": "integer", "enum": [-32008]},
+        "message": {"$ref": "#/definitions/NonBlank"},
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "reason"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "reason": {"type": "string", "enum": ["NOT_FOUND"]}
+          }
+        }
+      }
+    },
+    "Failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "id", "error"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "id": {"anyOf": [{"$ref": "#/definitions/Identifier"}, {"type": "null"}]},
+        "error": {
+          "oneOf": [
+            {"$ref": "#/definitions/InvalidRequestError"},
+            {"$ref": "#/definitions/MethodNotFoundError"},
+            {"$ref": "#/definitions/InvalidParamsError"},
+            {"$ref": "#/definitions/VersionMismatchError"},
+            {"$ref": "#/definitions/CommandIdConflictError"},
+            {"$ref": "#/definitions/RevisionConflictError"},
+            {"$ref": "#/definitions/StaleControlError"},
+            {"$ref": "#/definitions/CursorExpiredError"},
+            {"$ref": "#/definitions/PermissionDeniedError"},
+            {"$ref": "#/definitions/StaleAcceptanceError"},
+            {"$ref": "#/definitions/NotFoundError"}
+          ]
+        }
+      }
+    },
+    "DesktopResponse": {"oneOf": [{"$ref": "#/definitions/Success"}, {"$ref": "#/definitions/Failure"}]},
+    "TaskEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jsonrpc", "method", "params"],
+      "properties": {
+        "jsonrpc": {"type": "string", "enum": ["2.0"]},
+        "method": {"type": "string", "enum": ["task.event"]},
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schemaVersion", "taskId", "seq", "revision", "controlEpoch", "runId", "event"],
+          "properties": {
+            "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+            "taskId": {"$ref": "#/definitions/Identifier"},
+            "seq": {"$ref": "#/definitions/PositiveCount"},
+            "revision": {"$ref": "#/definitions/Counter"},
+            "controlEpoch": {"$ref": "#/definitions/Counter"},
+            "runId": {"$ref": "#/definitions/Identifier"},
+            "event": {
+              "type": "string",
+              "enum": ["ControlFrozen", "CancelRequested", "RunTerminated", "TakeoverReady"]
+            }
+          }
+        }
+      },
+      "description": "A notification has no request id. Use seq for replay and revision for optimistic concurrency."
+    },
+    "RunContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "runId",
+        "requirementId",
+        "snapshotId",
+        "controlEpoch",
+        "bindingRevision",
+        "correlationId",
+        "role",
+        "scopeId"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "runId": {"$ref": "#/definitions/Identifier"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"},
+        "bindingRevision": {"$ref": "#/definitions/Counter"},
+        "correlationId": {"$ref": "#/definitions/Identifier"},
+        "role": {"$ref": "#/definitions/Role"},
+        "scopeId": {"$ref": "#/definitions/Identifier"}
+      },
+      "description": "Relay assigns all execution keys. A correlation ID is single-use and confers no authority."
+    },
+    "CoderResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "changeIds", "responses", "testIds", "limitations"],
+      "properties": {
+        "summary": {"$ref": "#/definitions/NonBlank"},
+        "changeIds": {"type": "array", "items": {"$ref": "#/definitions/Identifier"}},
+        "responses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "state", "explanation", "evidence"],
+            "properties": {
+              "id": {"$ref": "#/definitions/Identifier"},
+              "state": {"type": "string", "enum": ["pending_review", "disputed"]},
+              "explanation": {"$ref": "#/definitions/NonBlank"},
+              "evidence": {"type": "array", "items": {"$ref": "#/definitions/Identifier"}}
+            }
+          }
+        },
+        "testIds": {"type": "array", "items": {"$ref": "#/definitions/Identifier"}},
+        "limitations": {"type": "array", "items": {"$ref": "#/definitions/NonBlank"}}
+      }
+    },
+    "ReviewResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdict", "coverage", "rechecks", "findings", "suggestions", "unverified"],
+      "properties": {
+        "verdict": {"type": "string", "enum": ["pass", "changes_required", "incomplete"]},
+        "coverage": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "enum": ["met", "failed", "unverified"]}
+        },
+        "rechecks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "state", "evidence"],
+            "properties": {
+              "id": {"$ref": "#/definitions/Identifier"},
+              "state": {"type": "string", "enum": ["resolved", "still_open", "reopened", "unknown"]},
+              "evidence": {"type": "array", "items": {"$ref": "#/definitions/Identifier"}}
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["severity", "criterion", "location", "reproduce", "impact", "verify"],
+            "properties": {
+              "severity": {"type": "string", "enum": ["blocking"]},
+              "criterion": {"$ref": "#/definitions/Identifier"},
+              "location": {"$ref": "#/definitions/NonBlank"},
+              "reproduce": {"$ref": "#/definitions/NonBlank"},
+              "impact": {"$ref": "#/definitions/NonBlank"},
+              "verify": {"$ref": "#/definitions/NonBlank"}
+            }
+          }
+        },
+        "suggestions": {"type": "array", "items": {"$ref": "#/definitions/NonBlank"}},
+        "unverified": {"type": "array", "items": {"$ref": "#/definitions/NonBlank"}}
+      },
+      "description": "Relay assigns finding IDs. The service must reconcile every previous finding and verify referenced evidence before accepting a verdict."
+    },
+    "TestResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profileId",
+        "command",
+        "environment",
+        "executorId",
+        "status",
+        "exitCode",
+        "assertions",
+        "logId"
+      ],
+      "properties": {
+        "profileId": {"$ref": "#/definitions/Identifier"},
+        "command": {"$ref": "#/definitions/NonBlank"},
+        "environment": {"$ref": "#/definitions/NonBlank"},
+        "executorId": {"$ref": "#/definitions/Identifier"},
+        "status": {"type": "string", "enum": ["PASS", "ASSERTION_FAILED", "INFRA_ERROR", "NOT_RUN"]},
+        "exitCode": {
+          "anyOf": [
+            {"type": "integer", "minimum": -2147483648, "maximum": 2147483647},
+            {"type": "null"}
+          ]
+        },
+        "assertions": {"type": "array", "items": {"$ref": "#/definitions/NonBlank"}},
+        "logId": {"$ref": "#/definitions/Identifier"}
+      }
+    },
+    "UserDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "actorId", "objectId", "revision", "reason", "scopeId"],
+      "properties": {
+        "action": {"type": "string", "enum": ["accept", "return", "approve", "reject"]},
+        "actorId": {"$ref": "#/definitions/Identifier"},
+        "objectId": {"$ref": "#/definitions/Identifier"},
+        "revision": {"$ref": "#/definitions/Counter"},
+        "reason": {"$ref": "#/definitions/NonBlank"},
+        "scopeId": {"$ref": "#/definitions/Identifier"}
+      }
+    },
+    "CoderResultRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "runId",
+        "requirementId",
+        "snapshotId",
+        "controlEpoch",
+        "bindingRevision",
+        "correlationId",
+        "kind",
+        "result"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "runId": {"$ref": "#/definitions/Identifier"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"},
+        "bindingRevision": {"$ref": "#/definitions/Counter"},
+        "correlationId": {"$ref": "#/definitions/Identifier"},
+        "kind": {"type": "string", "enum": ["coder.deliver"]},
+        "result": {"$ref": "#/definitions/CoderResult"}
+      }
+    },
+    "ReviewResultRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "runId",
+        "requirementId",
+        "snapshotId",
+        "controlEpoch",
+        "bindingRevision",
+        "correlationId",
+        "kind",
+        "result"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "runId": {"$ref": "#/definitions/Identifier"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"},
+        "bindingRevision": {"$ref": "#/definitions/Counter"},
+        "correlationId": {"$ref": "#/definitions/Identifier"},
+        "kind": {"type": "string", "enum": ["review.result"]},
+        "result": {"$ref": "#/definitions/ReviewResult"}
+      }
+    },
+    "TestResultRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "runId",
+        "requirementId",
+        "snapshotId",
+        "controlEpoch",
+        "bindingRevision",
+        "correlationId",
+        "kind",
+        "result"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "runId": {"$ref": "#/definitions/Identifier"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"},
+        "bindingRevision": {"$ref": "#/definitions/Counter"},
+        "correlationId": {"$ref": "#/definitions/Identifier"},
+        "kind": {"type": "string", "enum": ["test.result"]},
+        "result": {"$ref": "#/definitions/TestResult"}
+      }
+    },
+    "UserDecisionRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "taskId",
+        "runId",
+        "requirementId",
+        "snapshotId",
+        "controlEpoch",
+        "bindingRevision",
+        "correlationId",
+        "kind",
+        "result"
+      ],
+      "properties": {
+        "schemaVersion": {"$ref": "#/definitions/SchemaVersion"},
+        "taskId": {"$ref": "#/definitions/Identifier"},
+        "runId": {"$ref": "#/definitions/Identifier"},
+        "requirementId": {"$ref": "#/definitions/Identifier"},
+        "snapshotId": {"$ref": "#/definitions/Identifier"},
+        "controlEpoch": {"$ref": "#/definitions/Counter"},
+        "bindingRevision": {"$ref": "#/definitions/Counter"},
+        "correlationId": {"$ref": "#/definitions/Identifier"},
+        "kind": {"type": "string", "enum": ["user.decision"]},
+        "result": {"$ref": "#/definitions/UserDecision"}
+      }
+    },
+    "DeliveryRecord": {
+      "oneOf": [
+        {"$ref": "#/definitions/CoderResultRecord"},
+        {"$ref": "#/definitions/ReviewResultRecord"},
+        {"$ref": "#/definitions/TestResultRecord"},
+        {"$ref": "#/definitions/UserDecisionRecord"}
+      ],
+      "description": "Internal records only. Bind the result to a verified execution outside the model response. Check evidence ownership and task state separately."
+    }
+  }
+}

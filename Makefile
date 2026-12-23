@@ -1,4 +1,4 @@
-.PHONY: doctor bootstrap check
+.PHONY: doctor bootstrap check contracts check-contracts dependencies
 
 doctor:
 	sh scripts/doctor.sh
@@ -7,13 +7,24 @@ bootstrap: doctor
 	pnpm install --frozen-lockfile
 	uv sync --locked --python python3.12 --no-python-downloads
 
-check: doctor
-	@test -x .venv/bin/pytest && test -x apps/desktop/node_modules/.bin/vitest || \
+dependencies: doctor
+	@test -x .venv/bin/datamodel-codegen && test -x node_modules/.bin/json2ts && test -x .venv/bin/pytest && test -x apps/desktop/node_modules/.bin/vitest || \
 		{ echo "Missing dependencies. Run make bootstrap first." >&2; exit 1; }
-	.venv/bin/ruff check services tests
-	.venv/bin/ruff format --check services tests
-	.venv/bin/mypy services tests
-	.venv/bin/python -m pytest -q
+
+contracts: dependencies
+	.venv/bin/python scripts/contracts.py --write
+	$(MAKE) check-contracts
+
+check-contracts: dependencies
+	.venv/bin/python scripts/contracts.py
+	.venv/bin/python -m pytest -q tests/contract
+	node --test --test-reporter=dot tests/contract/protocol.test.mts
+
+check: check-contracts
+	.venv/bin/ruff check services tests scripts
+	.venv/bin/ruff format --check services tests scripts
+	.venv/bin/mypy services tests scripts
+	.venv/bin/python -m pytest -q tests/unit
 	npm_config_offline=true pnpm --dir apps/desktop run lint
 	npm_config_offline=true pnpm --dir apps/desktop run build
 	npm_config_offline=true pnpm --dir apps/desktop run test
