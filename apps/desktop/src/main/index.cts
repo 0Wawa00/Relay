@@ -1,9 +1,18 @@
-import { app, BrowserWindow, ipcMain, session } from "electron";
+import { app, BrowserWindow, ipcMain, session, dialog } from "electron";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-const allowed = new Set(["system.status"]);
+import { writeFile } from "node:fs/promises";
+const allowed = new Set([
+  "system.status",
+  "local.list",
+  "local.get",
+  "local.create",
+  "local.update",
+  "copy.export",
+]);
+
 function connect() {
   const root = process.resourcesPath;
   const child = spawn(
@@ -44,6 +53,30 @@ function connect() {
       event.senderFrame !== windowRef?.webContents.mainFrame
     ) {
       throw new Error("Request denied");
+    }
+    if (method === "copy.export") {
+      const copy = params as { name: string; source: string };
+      if (
+        !windowRef ||
+        typeof copy.name !== "string" ||
+        typeof copy.source !== "string" ||
+        Buffer.byteLength(copy.source) > 65536
+      )
+        throw new Error("副本格式错误");
+      const result = await dialog.showSaveDialog(windowRef, {
+        defaultPath: "Relay-" + copy.name.replace(/[^a-zA-Z0-9._一-龥-]/g, "_"),
+        title: "导出新副本",
+      });
+      if (result.canceled || !result.filePath) return false;
+      try {
+        await writeFile(result.filePath, copy.source, {
+          flag: "wx",
+          mode: 0o600,
+        });
+      } catch {
+        throw new Error("请使用尚不存在的文件名，并检查目录权限。");
+      }
+      return true;
     }
     if (offline) throw new Error("后台不可用，请重新打开 Relay");
     const id = ++next;
