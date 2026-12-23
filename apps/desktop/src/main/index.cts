@@ -8,6 +8,7 @@ const allowed = new Set([
   "system.status",
   "local.list",
   "local.get",
+  "local.remove",
   "local.create",
   "local.update",
   "copy.export",

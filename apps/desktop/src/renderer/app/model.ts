@@ -7,6 +7,7 @@ export type Draft = {
   source: string;
 };
 export const states = {
+  paused: "已暂停",
   pending: "待验收",
   blocked: "有阻塞",
   returned: "已退回",
@@ -21,6 +22,12 @@ export type Row = {
 };
 export type Task = Row &
   Omit<Draft, "source"> & {
+    issues: {
+      id: number;
+      version: number;
+      message: string;
+      evidence: string;
+    }[];
     revision: number;
     versions: string[];
     diff: string[];
@@ -40,6 +47,7 @@ declare global {
   interface Window {
     relay: {
       status(): Promise<{ python: string }>;
+      remove(id: string, revision: number): Promise<void>;
       list(): Promise<{ tasks: Row[] }>;
       get(id: string, index: number): Promise<Task>;
       create(params: Draft & { commandId: string }): Promise<Task>;
@@ -71,6 +79,9 @@ export function handoff(t: Task, n: number) {
     t.mode === "review_once"
       ? "只审查，不修改。请列出问题、依据和验证方法。"
       : "请给出修复后的完整文件和验证说明。",
+    ...t.issues
+      .filter((i) => !i.evidence)
+      .map((i) => `待处理 F${i.id}：${i.message}`),
     ...t.current.findings.map((f) => `L${f.line} ${f.message}`),
     "--- 文件内容 ---",
     t.current.source,

@@ -48,10 +48,12 @@ def version(task: Data, source: str, actor: str) -> None:
             "findings": inspect_copy(task["name"], source),
         }
     )
+    for issue in task.get("issues", []):
+        issue["evidence"] = ""
     event(task, actor, f"已保存 {task['name']} · A{len(versions)}")
     issues = versions[-1]["findings"]
     count = sum(1 for item in issues if item["blocking"])
-    task["state"] = "blocked" if count else "pending"
+    task["state"] = "blocked" if count or task.get("issues") else "pending"
     event(
         task, "review", f"本地检查完成 · {count} 项阻塞，{len(issues) - count} 条建议"
     )
@@ -69,6 +71,7 @@ def create(params: Data) -> Data:
         "mode": mode,
         "requirement": text(params["requirement"]),
         "events": [],
+        "issues": [],
         "versions": [],
     }
     source = text(params["source"], 65536)
@@ -87,7 +90,50 @@ def update(task: Data, p: Data) -> None:
     if task["state"] in ("accepted", "cancelled"):
         raise ValueError("任务已结束")
     action = p["action"]
-    if action == "comment":
+    if task["state"] == "paused" and action not in ("resume", "cancel"):
+        raise ValueError("请先恢复任务")
+    if action == "pause":
+        task["previousState"] = task["state"]
+        task["state"] = "paused"
+        event(task, "user", "已暂停本地任务")
+    elif action == "resume" and task["state"] == "paused":
+        task["state"] = task.pop("previousState")
+        event(task, "user", "已恢复本地任务")
+    elif action == "issue" and task["mode"] == "repair_review":
+        issues = task.setdefault("issues", [])
+        number = len(issues) + 1
+        message = text(p["message"])
+        issues.append(
+            {
+                "id": number,
+                "message": message,
+                "version": len(task["versions"]),
+                "evidence": "",
+            }
+        )
+        if task["state"] != "returned":
+            task["state"] = "blocked"
+        event(task, "issue", f"F{number} · {message}")
+    elif action == "resolve":
+        issue = next(
+            (i for i in task.get("issues", []) if i["id"] == p["issueId"]), None
+        )
+        if (
+            not issue
+            or issue["evidence"]
+            or issue["version"] >= len(task["versions"])
+            or p["digest"] != task["versions"][-1]["digest"]
+        ):
+            raise ValueError("请在新版本上逐项复核")
+        issue["evidence"] = text(p["message"])
+        event(task, "resolve", f"F{issue['id']} · {issue['evidence']}")
+        if (
+            task["state"] == "blocked"
+            and all(i["evidence"] for i in task["issues"])
+            and not any(f["blocking"] for f in task["versions"][-1]["findings"])
+        ):
+            task["state"] = "pending"
+    elif action == "comment":
         event(task, "note", text(p["message"]))
     elif action == "cancel":
         task["state"] = "cancelled"
@@ -151,6 +197,13 @@ def workspace(data: Path, method: str, p: Data) -> Data:
             }
         if method == "local.get":
             return view(load(db, p["id"]), p.get("index", -1))
+        if method == "local.remove":
+            task = load(db, p["id"])
+            if task["revision"] != p["revision"]:
+                raise ValueError("任务已变化，请刷新")
+            db.execute("DELETE FROM tasks WHERE id=?", (p["id"],))
+            db.execute("DELETE FROM commands WHERE task=?", (p["id"],))
+            return {"removed": True}
         if method not in ("local.create", "local.update"):
             raise ValueError("不支持的操作")
         command = text(p["commandId"], 128)
@@ -182,4 +235,5 @@ def load(db: sqlite3.Connection, key: str) -> Data:
     if not row:
         raise ValueError("找不到任务")
     task: Data = json.loads(row[0])
+    task.setdefault("issues", [])
     return task

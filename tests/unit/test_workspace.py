@@ -98,3 +98,45 @@ def test_no_execution_and_preserve_significant_whitespace(tmp_path: Path) -> Non
     assert inspect_copy("a.py", f"open('{target}','w')\n") == []
     assert not target.exists()
     assert normalize_copy("a.md", "line  \r\n") == "line  \r\n"
+
+
+def test_human_review_and_recurrence(tmp_path: Path) -> None:
+    t = workspace(tmp_path, "local.create", INPUT)
+    t = workspace(
+        tmp_path, "local.update", change(t, "issue", message="Missing metadata")
+    )
+    assert t["state"] == "blocked"
+
+    def resolve_issue(task: Data) -> Data:
+        return workspace(
+            tmp_path,
+            "local.update",
+            change(
+                task,
+                "resolve",
+                issueId=1,
+                digest=task["versions"][-1],
+                message="Verified manually",
+            ),
+        )
+
+    with pytest.raises(ValueError):
+        resolve_issue(t)
+    t = workspace(tmp_path, "local.update", change(t, "submit", source='{"a":1}'))
+    assert t["state"] == "blocked"
+    t = resolve_issue(t)
+    assert t["state"] == "pending"
+    t = workspace(tmp_path, "local.update", change(t, "submit", source='{"a":2}'))
+    assert not t["issues"][0]["evidence"] and t["state"] == "blocked"
+
+
+def test_pause_restore_remove(tmp_path: Path) -> None:
+    t = workspace(tmp_path, "local.create", INPUT)
+    t = workspace(tmp_path, "local.update", change(t, "pause"))
+    assert workspace(tmp_path, "local.get", {"id": t["id"]})["state"] == "paused"
+    with pytest.raises(ValueError):
+        workspace(tmp_path, "local.update", change(t, "submit", source="{}"))
+    t = workspace(tmp_path, "local.update", change(t, "resume"))
+    assert t["state"] == "pending"
+    workspace(tmp_path, "local.remove", t)
+    assert workspace(tmp_path, "local.list", {})["tasks"] == []

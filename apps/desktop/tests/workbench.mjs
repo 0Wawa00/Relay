@@ -45,12 +45,26 @@ try {
   await page.getByLabel("添加笔记").fill("重启后保留的笔记");
   await click("保存笔记");
   await see("重启后保留的笔记");
+  await click("暂停");
+  await see("已暂停");
+  await click("恢复");
+  await see("待验收");
+  await click("检查报告");
+  await click("登记阻塞");
+  await page.getByLabel("交接内容").fill("核对有效性标记");
+  await click("确认");
+  await see("有阻塞");
   await click("退回");
   await page.getByLabel("交接内容").fill("请修改格式");
   await click("确认");
   await see("已退回");
   await click("提交新版");
   await page.getByLabel("交接内容").fill('{"valid":true}\n');
+  await click("确认");
+  await see("有阻塞");
+  await click("检查报告");
+  await click("填写复核依据");
+  await page.getByLabel("交接内容").fill("检查了 valid 字段");
   await click("确认");
   await see("待验收");
   await click("验收 A3");
@@ -64,7 +78,7 @@ try {
   await see("副本已导出");
   assert.equal(readFileSync(dest, "utf8"), '{"valid":true}\n');
   await click("新建任务");
-  await page.getByRole("button", {name:/只审一次/}).click();
+  await page.getByRole("button", { name: /只审一次/ }).click();
   const input = join(profile, "invalid.py");
   writeFileSync(input, "if True:");
   await page.locator("input[type=file]").setInputFiles(input);
@@ -109,16 +123,21 @@ try {
 const again = await launch();
 try {
   const restored = await again.firstWindow();
-  await restored
-    .locator(".badge.blocked")
-    .waitFor({ timeout: 6000 });
+  await restored.locator(".badge.blocked").waitFor({ timeout: 6000 });
   await restored
     .getByRole("button", { name: "整理导出配置" })
     .click({ timeout: 5000 });
   await restored
     .getByText("重启后保留的笔记", { exact: true })
     .waitFor({ timeout: 5000 });
-  console.log("SQLite restore ok");
+  await restored
+    .getByRole("button", { name: "删除本地任务" })
+    .click({ timeout: 5000 });
+  await restored
+    .getByRole("button", { name: "确认", exact: true })
+    .click({ timeout: 5000 });
+  await restored.getByText("已删除本地任务").waitFor({ timeout: 5000 });
+  console.log("SQLite restore and removal ok");
 } finally {
   await again.close();
 }

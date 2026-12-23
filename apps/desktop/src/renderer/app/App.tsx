@@ -35,6 +35,8 @@ import { handoff, states, type Draft, type Task, type Row } from "./model";
 const actors: Record<string, string> = {
   user: "你",
   note: "任务笔记",
+  issue: "人工阻塞",
+  resolve: "人工复核",
   source: "文件导入",
   format: "副本整理",
   review: "本地检查",
@@ -95,6 +97,7 @@ export function App() {
   const [tab, show] = useState(0);
   const [idx, index] = useState(-1);
   const [note, write] = useState("");
+  const [finding, setFinding] = useState(0);
   const [modal, open] = useState("");
   const [draft, edit] = useState("");
   const [drawer, slide] = useState("");
@@ -178,9 +181,18 @@ export function App() {
   }
   const update = (action: string, message = "") =>
     attempt(async () => {
-      if (!task || !active) return;
+      if (!task) return;
+      if (action === "remove") {
+        await window.relay.remove(task.id, task.revision);
+        await load();
+        pick();
+        notify("已删除本地任务");
+        return;
+      }
+      if (!active) return;
       const t = await window.relay.update({
         action,
+        issueId: finding,
         id: task.id,
         revision: task.revision,
         commandId: crypto.randomUUID(),
@@ -304,6 +316,16 @@ export function App() {
             <b>{task ? "T-" + task.id.slice(0, 6) : "新建任务"}</b>
           </div>
           <div className="actions">
+            {active && (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void update(task.state === "paused" ? "resume" : "pause")
+                }
+              >
+                {task.state === "paused" ? "恢复" : "暂停"}
+              </button>
+            )}
             {active && (
               <button className="danger" onClick={() => launch("cancel")}>
                 <Square size={12} />
@@ -453,6 +475,42 @@ export function App() {
                       语法或 JSON 结构。未运行项目测试，业务要求需人工核对。
                     </p>
                   </div>
+                  {current &&
+                    task.issues.map((i) => (
+                      <article key={i.id}>
+                        <b>
+                          F{i.id} · {i.evidence ? "已人工复核" : "待复核"}
+                        </b>
+                        <p>{i.message}</p>
+                        {i.evidence ? (
+                          <p>依据：{i.evidence}</p>
+                        ) : (
+                          active &&
+                          task.state !== "paused" &&
+                          (version > i.version ? (
+                            <button
+                              onClick={() => {
+                                setFinding(i.id);
+                                launch("resolve");
+                              }}
+                            >
+                              填写复核依据
+                            </button>
+                          ) : (
+                            <small>提交新版后可复核</small>
+                          ))
+                        )}
+                      </article>
+                    ))}
+                  {current &&
+                    active &&
+                    task.mode === "repair_review" &&
+                    task.state !== "paused" && (
+                      <button className="link" onClick={() => launch("issue")}>
+                        <Plus size={14} />
+                        登记阻塞
+                      </button>
+                    )}
                   {task.current.findings.map((f, i) => (
                     <article key={i}>
                       <b className={f.blocking ? "red" : ""}>
@@ -476,6 +534,8 @@ export function App() {
                 <button className="link" onClick={() => void select(task.id)}>
                   回到最新版本 A{task.versions.length}
                 </button>
+              ) : task.state === "paused" ? (
+                <small>任务已暂停 · 恢复后可继续编辑和验收</small>
               ) : active ? (
                 <>
                   <div className="actions">
@@ -613,6 +673,10 @@ export function App() {
               </dl>
             </section>
             <section>
+              <button className="link danger" onClick={() => launch("remove")}>
+                删除本地任务
+              </button>
+              <br />
               <b>原始要求</b>
               <p>{task.requirement}</p>
             </section>
@@ -661,6 +725,9 @@ export function App() {
               about: "关于本地工作区",
               accept: "确认验收",
               cancel: "终止任务",
+              issue: "登记阻塞",
+              resolve: "人工复核 F" + finding,
+              remove: "删除本地任务",
               return: "退回当前版本",
               submit: "提交新版",
               handoff: "手动交接",
@@ -681,17 +748,25 @@ export function App() {
           ) : (
             <>
               <p>
-                {modal === "handoff"
-                  ? "请核对并删去敏感信息，再复制给你选择的工具。回复可作为笔记或新版手动带回。"
-                  : modal === "submit"
-                    ? "粘贴或编辑完整内容，提交后将重新检查副本。"
-                    : modal === "accept"
-                      ? "请自行确认符合原始要求。验收后任务只读，不会覆盖原文件。"
-                      : modal === "return"
-                        ? "说明需要修改的内容，提交新版后再验收。"
-                        : "将结束此任务并保留历史。此操作不可撤销。"}
+                {modal === "issue"
+                  ? "写明问题与验证方式。提交新版并人工复核后才能验收。"
+                  : modal === "resolve"
+                    ? "核对当前版本并记录解决依据。下次提交时需重新复核。"
+                    : modal === "remove"
+                      ? "将删除本机任务、笔记和全部版本。原始文件及导出的副本不受影响。无法撤销。"
+                      : modal === "handoff"
+                        ? "请核对并删去敏感信息，再复制给你选择的工具。回复可作为笔记或新版手动带回。"
+                        : modal === "submit"
+                          ? "粘贴或编辑完整内容，提交后将重新检查副本。"
+                          : modal === "accept"
+                            ? "请自行确认符合原始要求。验收后任务只读，不会覆盖原文件。"
+                            : modal === "return"
+                              ? "说明需要修改的内容，提交新版后再验收。"
+                              : "将结束此任务并保留历史。此操作不可撤销。"}
               </p>
-              {["submit", "return", "handoff"].includes(modal) && (
+              {["submit", "return", "handoff", "issue", "resolve"].includes(
+                modal,
+              ) && (
                 <textarea
                   aria-label="交接内容"
                   rows={modal === "return" ? 3 : 12}
@@ -705,7 +780,13 @@ export function App() {
                   className="primary"
                   disabled={
                     busy ||
-                    (["submit", "return", "handoff"].includes(modal) &&
+                    ([
+                      "submit",
+                      "return",
+                      "handoff",
+                      "issue",
+                      "resolve",
+                    ].includes(modal) &&
                       !draft.trim())
                   }
                   onClick={() =>
