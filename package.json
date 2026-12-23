@@ -2,5 +2,13 @@
   "name": "relay",
   "private": true,
   "packageManager": "pnpm@10.34.5",
-  "engines": { "node": "24.x" }
+  "engines": {
+    "node": "24.x"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "ajv": "^8.20.0",
+    "json-schema-to-typescript": "^15.0.4",
+    "typescript": "5.9.3"
+  }
 }

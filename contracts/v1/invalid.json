@@ -1,0 +1,679 @@
+{
+  "unsupported version": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 2,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "requirement": "Keep the header when exporting an empty list.",
+      "reviewerBindingId": "b-1",
+      "mode": "repair_review",
+      "coderBindingId": "b-2"
+    }
+  },
+  "boolean version": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.get",
+    "params": {"schemaVersion": true, "taskId": "task-1"}
+  },
+  "wrong rpc version": {
+    "jsonrpc": "1.0",
+    "id": "rpc-1",
+    "method": "task.get",
+    "params": {"schemaVersion": 1, "taskId": "task-1"}
+  },
+  "unknown method": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.delete",
+    "params": {"schemaVersion": 1, "taskId": "task-1"}
+  },
+  "missing command id": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 1,
+      "workspaceId": "ws-1",
+      "requirement": "Keep the header when exporting an empty list.",
+      "reviewerBindingId": "b-1",
+      "mode": "repair_review",
+      "coderBindingId": "b-2"
+    }
+  },
+  "invalid id": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.get",
+    "params": {"schemaVersion": 1, "taskId": "../other"}
+  },
+  "blank requirement": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "requirement": "  ",
+      "reviewerBindingId": "b-1",
+      "mode": "review_once"
+    }
+  },
+  "unsupported mode": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "requirement": "Keep the header when exporting an empty list.",
+      "reviewerBindingId": "b-1",
+      "mode": "auto"
+    }
+  },
+  "missing coder": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "requirement": "Keep the header when exporting an empty list.",
+      "reviewerBindingId": "b-1",
+      "mode": "repair_review"
+    }
+  },
+  "review with coder": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.create",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "workspaceId": "ws-1",
+      "requirement": "Keep the header when exporting an empty list.",
+      "reviewerBindingId": "b-1",
+      "mode": "review_once",
+      "coderBindingId": "b-2"
+    }
+  },
+  "missing revision": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.revise",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "requirement": "Use UTF-8."
+    }
+  },
+  "revision string": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.resume",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": "1",
+      "controlEpoch": 2,
+      "snapshotId": "A2"
+    }
+  },
+  "unscoped stop": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.takeOver",
+    "params": {"schemaVersion": 1, "commandId": "cmd-1", "taskId": "task-1", "controlEpoch": 1}
+  },
+  "missing epoch": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.cancel",
+    "params": {"schemaVersion": 1, "commandId": "cmd-1", "taskId": "task-1", "targetRunId": "r-2"}
+  },
+  "negative cursor": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "events.subscribe",
+    "params": {"schemaVersion": 1, "taskId": "task-1", "lastSeq": -1}
+  },
+  "unsafe integer": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "events.subscribe",
+    "params": {"schemaVersion": 1, "taskId": "task-1", "lastSeq": 9007199254740992}
+  },
+  "artifact path": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "artifact.read",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "artifactId": "log-2",
+      "offset": 0,
+      "limit": 1024,
+      "path": "example.txt"
+    }
+  },
+  "unbounded read": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "artifact.read",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "artifactId": "log-2",
+      "offset": 0,
+      "limit": 65537
+    }
+  },
+  "accept without reviewRunId": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.accept",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "snapshotId": "A2",
+      "requirementId": "v1",
+      "evidenceDigest": "digest-1"
+    }
+  },
+  "accept without requirementId": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.accept",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "snapshotId": "A2",
+      "reviewRunId": "r-2",
+      "evidenceDigest": "digest-1"
+    }
+  },
+  "accept without snapshotId": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.accept",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "requirementId": "v1",
+      "reviewRunId": "r-2",
+      "evidenceDigest": "digest-1"
+    }
+  },
+  "accept without evidenceDigest": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.accept",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "snapshotId": "A2",
+      "requirementId": "v1",
+      "reviewRunId": "r-2"
+    }
+  },
+  "accept without expectedRevision": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.accept",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "snapshotId": "A2",
+      "requirementId": "v1",
+      "reviewRunId": "r-2",
+      "evidenceDigest": "digest-1"
+    }
+  },
+  "return without explanation": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "method": "task.return",
+    "params": {
+      "schemaVersion": 1,
+      "commandId": "cmd-1",
+      "taskId": "task-1",
+      "expectedRevision": 2,
+      "snapshotId": "A2",
+      "requirementId": "v1",
+      "reviewRunId": "r-2",
+      "evidenceDigest": "digest-1",
+      "reason": ""
+    }
+  },
+  "unknown control": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {
+      "schemaVersion": 1,
+      "summary": {
+        "taskId": "task-1",
+        "revision": 3,
+        "phase": "REVIEWING",
+        "control": "READY",
+        "controlEpoch": 2
+      },
+      "mode": "repair_review",
+      "requirementId": "v1",
+      "snapshotId": "A2",
+      "runs": [{"runId": "r-2", "role": "reviewer", "status": "RUNNING"}],
+      "findingIds": ["f-1"],
+      "evidenceIds": ["e-1"],
+      "delivery": {"coder": "CONFIRMED", "reviewer": "QUEUED"},
+      "allowedActions": ["task.get"],
+      "lastSeq": 9
+    }
+  },
+  "wrong error code": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "error": {
+      "code": -32001,
+      "message": "Task changed",
+      "data": {
+        "schemaVersion": 1,
+        "reason": "REVISION_CONFLICT",
+        "latest": {
+          "taskId": "task-1",
+          "revision": 3,
+          "phase": "REVIEWING",
+          "control": "STOPPING",
+          "controlEpoch": 2
+        }
+      }
+    }
+  },
+  "missing conflict summary": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "error": {
+      "code": -32003,
+      "message": "Task changed",
+      "data": {"schemaVersion": 1, "reason": "REVISION_CONFLICT"}
+    }
+  },
+  "receipt also has error": {
+    "jsonrpc": "2.0",
+    "id": "rpc-1",
+    "result": {"schemaVersion": 1, "commandId": "cmd-1", "taskId": "task-1", "revision": 3},
+    "error": {
+      "code": -32001,
+      "message": "Unsupported version",
+      "data": {"schemaVersion": 1, "reason": "VERSION_MISMATCH"}
+    }
+  },
+  "event with request id": {
+    "jsonrpc": "2.0",
+    "method": "task.event",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "seq": 9,
+      "revision": 3,
+      "controlEpoch": 2,
+      "runId": "r-2",
+      "event": "ControlFrozen"
+    },
+    "id": "rpc-1"
+  },
+  "zero sequence": {
+    "jsonrpc": "2.0",
+    "method": "task.event",
+    "params": {
+      "schemaVersion": 1,
+      "taskId": "task-1",
+      "seq": 0,
+      "revision": 6,
+      "controlEpoch": 2,
+      "runId": "r-2",
+      "event": "TakeoverReady"
+    }
+  },
+  "record without runId": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "record without controlEpoch": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "record without snapshotId": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "record without bindingRevision": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "record without correlationId": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "model directs dispatch": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": [],
+      "nextAgent": "coder"
+    }
+  },
+  "model supplies identity": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": [],
+      "taskId": "task-2"
+    }
+  },
+  "coder self approval": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "coder.deliver",
+    "result": {
+      "summary": "Write the header first",
+      "changeIds": ["patch-2"],
+      "responses": [{"id": "f-1", "state": "resolved", "explanation": "Added test", "evidence": ["e-1"]}],
+      "testIds": ["e-1"],
+      "limitations": []
+    }
+  },
+  "unknown review state": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "coverage": {"AC1": "met", "AC2": "failed"},
+      "rechecks": [{"id": "f-1", "state": "done", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "missing coverage": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "review.result",
+    "result": {
+      "verdict": "changes_required",
+      "rechecks": [{"id": "f-1", "state": "resolved", "evidence": ["e-1"]}],
+      "findings": [
+        {
+          "severity": "blocking",
+          "criterion": "AC2",
+          "location": "export:4",
+          "reproduce": "Export two rows",
+          "impact": "Duplicate header",
+          "verify": "Count header rows"
+        }
+      ],
+      "suggestions": [],
+      "unverified": []
+    }
+  },
+  "wrong payload": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "user.decision",
+    "result": {
+      "profileId": "unit",
+      "command": "pytest",
+      "environment": "fixture",
+      "executorId": "local",
+      "status": "PASS",
+      "exitCode": 0,
+      "assertions": ["One header"],
+      "logId": "log-2"
+    }
+  },
+  "unknown test status": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "test.result",
+    "result": {
+      "profileId": "unit",
+      "command": "pytest",
+      "environment": "fixture",
+      "executorId": "local",
+      "status": "OK",
+      "exitCode": 0,
+      "assertions": ["One header"],
+      "logId": "log-2"
+    }
+  },
+  "decision without scope": {
+    "schemaVersion": 1,
+    "taskId": "task-1",
+    "runId": "r-2",
+    "requirementId": "v1",
+    "snapshotId": "A2",
+    "controlEpoch": 1,
+    "bindingRevision": 1,
+    "correlationId": "corr-2",
+    "kind": "user.decision",
+    "result": {
+      "action": "return",
+      "actorId": "user-1",
+      "objectId": "r-2",
+      "revision": 2,
+      "reason": "Duplicate header"
+    }
+  }
+}
