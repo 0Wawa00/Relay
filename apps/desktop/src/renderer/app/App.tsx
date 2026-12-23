@@ -1,3 +1,4 @@
+import { CapabilityPanel, sections } from "./Capabilities";
 import { useEffect, useState } from "react";
 
 declare global {
@@ -18,6 +19,19 @@ export function App() {
     <main style={{ margin: 80, fontFamily: "system-ui" }}>
       <h1>Relay</h1>
       <p>{status}</p>
+      <nav>{sections.join(" · ")}</nav>
+      <CapabilityPanel
+        access={{
+          source: "local",
+          control: "AUTO",
+          capabilities: {
+            schemaVersion: 1,
+            workspaceId: "local",
+            canWrite: false,
+            canReviewReadOnly: false,
+          },
+        }}
+      />
     </main>
   );
 }
