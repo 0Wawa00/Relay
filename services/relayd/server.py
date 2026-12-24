@@ -9,12 +9,18 @@ from typing import Any
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from relayd.agents import agent_dispatch
+from relayd.groups import group_dispatch
 from relayd.workspace import workspace
 
 
 def dispatch(data: Path, method: str, params: dict[str, Any]) -> dict[str, Any]:
     if method == "system.status":
         return {"python": sys.version.split()[0], "mode": "local"}
+    if method.startswith("agent."):
+        return agent_dispatch(data, method, params)
+    if method.startswith("group."):
+        return group_dispatch(data, method, params)
     return workspace(data, method, params)
 
 

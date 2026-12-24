@@ -1,9 +1,11 @@
-import { app, BrowserWindow, ipcMain, session, dialog } from "electron";
+import { app, BrowserWindow, ipcMain, session, dialog, safeStorage } from "electron";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-import { writeFile } from "node:fs/promises";
 const allowed = new Set([
   "system.status",
   "local.list",
@@ -12,7 +14,66 @@ const allowed = new Set([
   "local.create",
   "local.update",
   "copy.export",
+  "workspace.pick",
+  "agent.detect",
+  "agent.list",
+  "agent.save",
+  "agent.remove",
+  "agent.test",
+  "group.list",
+  "group.get",
+  "group.create",
+  "group.update",
+  "group.remove",
 ]);
+
+function secretsPath() {
+  return join(app.getPath("userData"), "secrets.json");
+}
+
+function readSecrets(): Record<string, string> {
+  const file = secretsPath();
+  if (!existsSync(file)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSecrets(map: Record<string, string>) {
+  writeFileSync(secretsPath(), JSON.stringify(map), { mode: 0o600 });
+}
+
+function saveSecret(id: string, secret: string) {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("当前系统安全存储不可用，无法安全保存 API Key");
+  }
+  const map = readSecrets();
+  map[id] = safeStorage.encryptString(secret).toString("base64");
+  writeSecrets(map);
+}
+
+function loadSecret(id: string): string {
+  const map = readSecrets();
+  const encoded = map[id];
+  if (!encoded) return "";
+  if (!safeStorage.isEncryptionAvailable()) return "";
+  try {
+    return safeStorage.decryptString(Buffer.from(encoded, "base64"));
+  } catch {
+    return "";
+  }
+}
+
+function deleteSecret(id: string) {
+  const map = readSecrets();
+  if (id in map) {
+    delete map[id];
+    writeSecrets(map);
+  }
+}
 
 function connect() {
   const root = process.resourcesPath;
@@ -26,7 +87,15 @@ function connect() {
       join(root, "relayd/server.py"),
       app.getPath("userData"),
     ],
-    { stdio: ["pipe", "pipe", "inherit"], env: { LANG: "en_US.UTF-8" } },
+    {
+      stdio: ["pipe", "pipe", "inherit"],
+      env: {
+        LANG: "en_US.UTF-8",
+        HOME: process.env.HOME || "",
+        PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
+        USER: process.env.USER || "",
+      },
+    },
   );
   let next = 0;
   let offline = false;
@@ -48,12 +117,48 @@ function connect() {
     }
   });
   app.on("before-quit", () => child.stdin.end());
+
+  function callBackend(
+    method: string,
+    params: unknown,
+    timeoutMs = 15000,
+  ): Promise<unknown> {
+    if (offline) return Promise.reject(new Error("后台不可用，请重新打开 Relay"));
+    const id = ++next;
+    const message = JSON.stringify({ jsonrpc: "2.0", id, method, params });
+    if (Buffer.byteLength(message) > 1024 * 1024)
+      return Promise.reject(new Error("请求内容过长"));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error("请求超时，请刷新后核对结果"));
+      }, timeoutMs);
+      pending.set(id, (data) => {
+        clearTimeout(timer);
+        pending.delete(id);
+        const reply = data as { error?: string; result?: unknown };
+        if (reply.error) reject(new Error(reply.error));
+        else resolve(reply.result);
+      });
+      child.stdin.write(message + "\n");
+    });
+  }
+
   ipcMain.handle("relay", async (event, method: string, params: unknown) => {
     if (
       !allowed.has(method) ||
       event.senderFrame !== windowRef?.webContents.mainFrame
     ) {
       throw new Error("Request denied");
+    }
+    if (method === "workspace.pick") {
+      if (!windowRef) return "";
+      const result = await dialog.showOpenDialog(windowRef, {
+        title: "选择项目目录",
+        properties: ["openDirectory", "createDirectory"],
+      });
+      if (result.canceled || !result.filePaths[0]) return "";
+      return result.filePaths[0];
     }
     if (method === "copy.export") {
       const copy = params as { name: string; source: string };
@@ -79,25 +184,54 @@ function connect() {
       }
       return true;
     }
-    if (offline) throw new Error("后台不可用，请重新打开 Relay");
-    const id = ++next;
-    const message = JSON.stringify({ jsonrpc: "2.0", id, method, params });
-    if (Buffer.byteLength(message) > 1024 * 1024)
-      throw new Error("请求内容过长");
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        pending.delete(id);
-        reject(new Error("请求超时，请刷新后核对结果"));
-      }, 15000);
-      pending.set(id, (data) => {
-        clearTimeout(timer);
-        pending.delete(id);
-        const reply = data as { error?: string; result?: unknown };
-        if (reply.error) reject(new Error(reply.error));
-        else resolve(reply.result);
-      });
-      child.stdin.write(message + "\n");
-    });
+    if (method === "agent.save") {
+      const raw =
+        params && typeof params === "object"
+          ? { ...(params as Record<string, unknown>) }
+          : {};
+      const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
+      const clearSecret = raw.clearSecret === true;
+      delete raw.apiKey;
+      delete raw.clearSecret;
+      const agentId =
+        typeof raw.id === "string" && raw.id.trim()
+          ? raw.id.trim()
+          : randomUUID().replaceAll("-", "");
+      raw.id = agentId;
+      if (apiKey) {
+        saveSecret(agentId, apiKey);
+        raw.hasSecret = true;
+      } else if (clearSecret) {
+        deleteSecret(agentId);
+        raw.hasSecret = false;
+      }
+      return callBackend(method, raw, 25000);
+    }
+    if (method === "agent.test") {
+      const raw =
+        params && typeof params === "object"
+          ? { ...(params as Record<string, unknown>) }
+          : {};
+      const id = typeof raw.id === "string" ? raw.id.trim() : "";
+      const secret = id ? loadSecret(id) : "";
+      if (secret) raw._secret = secret;
+      return callBackend(method, raw, 30000);
+    }
+    if (method === "agent.remove") {
+      const result = await callBackend(method, params, 15000);
+      const raw =
+        params && typeof params === "object"
+          ? (params as Record<string, unknown>)
+          : {};
+      if (typeof raw.id === "string" && raw.id.trim()) {
+        deleteSecret(raw.id.trim());
+      }
+      return result;
+    }
+    if (method === "agent.detect") {
+      return callBackend(method, params, 25000);
+    }
+    return callBackend(method, params, 15000);
   });
 }
 

@@ -838,3 +838,139 @@ dialog textarea {
     transition: none !important;
   }
 }
+.section.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+button.link.mini {
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.settings em,
+.items button em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+.agents-panel,
+.group-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: min(640px, 82vw);
+}
+.agent-card,
+.member-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafafe;
+}
+.member-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.agent-card > div,
+.agent-form,
+.detected-list,
+.agent-list,
+.group-editor label,
+.member-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.agent-form {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.agent-status,
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef0f7;
+  color: #4f5468;
+}
+.agent-status.available {
+  background: #e6f7ee;
+  color: #16794f;
+}
+.agent-status.needs_login,
+.agent-status.unverified {
+  background: #fff4df;
+  color: #a3620a;
+}
+.agent-status.unavailable,
+.agent-status.error {
+  background: #fdecec;
+  color: #b42318;
+}
+.inline-input {
+  display: flex;
+  gap: 8px;
+}
+.members-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.member-row {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr 1.3fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.warning-banner {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #fff6e5;
+  border: 1px solid #f5d89e;
+  color: #8a5308;
+  font-size: 13px;
+}
+.form-error {
+  color: #b42318;
+  font-size: 13px;
+  font-weight: 500;
+}
+.group-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.group-body {
+  padding: 20px var(--gutter) 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.group-meta p {
+  color: var(--muted);
+  margin-top: 4px;
+  word-break: break-all;
+}
+.group-member-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.empty-hint {
+  color: var(--muted);
+  padding: 8px 0;
+}

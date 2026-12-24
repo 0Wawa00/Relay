@@ -43,6 +43,96 @@ export type Task = Row &
     };
     events: { actor: string; at: string; version: number; message: string }[];
   };
+export type AgentKind = "codex_cli" | "claude_cli" | "openai_compat";
+export type AgentStatus =
+  | "available"
+  | "needs_login"
+  | "unavailable"
+  | "unverified"
+  | "error";
+export type AgentRole =
+  | "developer"
+  | "reviewer"
+  | "tester"
+  | "architect"
+  | "general";
+
+export const agentKindLabels: Record<AgentKind, string> = {
+  codex_cli: "Codex CLI",
+  claude_cli: "Claude Code CLI",
+  openai_compat: "OpenAI 兼容 API",
+};
+
+export const agentStatusLabels: Record<AgentStatus, string> = {
+  available: "可用",
+  needs_login: "需登录",
+  unavailable: "不可用",
+  unverified: "未验证",
+  error: "异常",
+};
+
+export const roleLabels: Record<AgentRole, string> = {
+  developer: "开发者",
+  reviewer: "审查者",
+  tester: "测试",
+  architect: "架构师",
+  general: "通用成员",
+};
+
+export type DetectedAgent = {
+  kind: AgentKind;
+  name: string;
+  endpoint: string;
+  model: string;
+  status: AgentStatus;
+  detail: string;
+  found: boolean;
+};
+
+export type AgentConnection = {
+  id: string;
+  name: string;
+  kind: AgentKind;
+  endpoint: string;
+  model: string;
+  hasSecret: boolean;
+  status: AgentStatus;
+  detail: string;
+  checkedAt: string;
+  createdAt: string;
+};
+
+export type GroupMemberDraft = {
+  id?: string;
+  displayName: string;
+  role: AgentRole;
+  agentId: string;
+};
+
+export type GroupMember = {
+  id: string;
+  displayName: string;
+  role: AgentRole;
+  agentId: string;
+  sortOrder: number;
+  createdAt: string;
+  agentName: string;
+  agentKind: AgentKind | "";
+  agentModel: string;
+  agentStatus: AgentStatus;
+  agentDetail: string;
+};
+
+export type Group = {
+  id: string;
+  name: string;
+  workspacePath: string;
+  description: string;
+  revision: number;
+  createdAt: string;
+  members: GroupMember[];
+};
+
 declare global {
   interface Window {
     relay: {
@@ -53,6 +143,37 @@ declare global {
       create(params: Draft & { commandId: string }): Promise<Task>;
       update(params: Record<string, unknown>): Promise<Task>;
       save(name: string, source: string): Promise<boolean>;
+      pickWorkspace(): Promise<string>;
+      detectAgents(): Promise<{ detected: DetectedAgent[] }>;
+      listAgents(): Promise<{ agents: AgentConnection[] }>;
+      saveAgent(params: {
+        id?: string;
+        name: string;
+        kind: AgentKind;
+        endpoint: string;
+        model?: string;
+        apiKey?: string;
+        clearSecret?: boolean;
+      }): Promise<{ agent: AgentConnection }>;
+      removeAgent(id: string): Promise<{ removed: boolean; id: string }>;
+      testAgent(id: string): Promise<{ agent: AgentConnection }>;
+      listGroups(): Promise<{ groups: Group[] }>;
+      getGroup(id: string): Promise<{ group: Group }>;
+      createGroup(params: {
+        name: string;
+        workspacePath: string;
+        description?: string;
+        members: GroupMemberDraft[];
+      }): Promise<{ group: Group }>;
+      updateGroup(params: {
+        id: string;
+        revision: number;
+        name: string;
+        workspacePath: string;
+        description?: string;
+        members: GroupMemberDraft[];
+      }): Promise<{ group: Group }>;
+      removeGroup(id: string): Promise<{ removed: boolean; id: string }>;
     };
   }
 }

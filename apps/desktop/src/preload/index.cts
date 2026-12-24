@@ -12,4 +12,20 @@ contextBridge.exposeInMainWorld("relay", {
     ipcRenderer.invoke("relay", "local.update", params),
   save: (name: string, source: string) =>
     ipcRenderer.invoke("relay", "copy.export", { name, source }),
+  pickWorkspace: () => ipcRenderer.invoke("relay", "workspace.pick", {}),
+  detectAgents: () => ipcRenderer.invoke("relay", "agent.detect", {}),
+  listAgents: () => ipcRenderer.invoke("relay", "agent.list", {}),
+  saveAgent: (params: unknown) =>
+    ipcRenderer.invoke("relay", "agent.save", params),
+  removeAgent: (id: string) =>
+    ipcRenderer.invoke("relay", "agent.remove", { id }),
+  testAgent: (id: string) => ipcRenderer.invoke("relay", "agent.test", { id }),
+  listGroups: () => ipcRenderer.invoke("relay", "group.list", {}),
+  getGroup: (id: string) => ipcRenderer.invoke("relay", "group.get", { id }),
+  createGroup: (params: unknown) =>
+    ipcRenderer.invoke("relay", "group.create", params),
+  updateGroup: (params: unknown) =>
+    ipcRenderer.invoke("relay", "group.update", params),
+  removeGroup: (id: string) =>
+    ipcRenderer.invoke("relay", "group.remove", { id }),
 });
