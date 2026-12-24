@@ -16,22 +16,26 @@
 
 Relay 是一款面向研发者的 AI 群聊协作产品。用户可以接入已有的 Code Agent 或大模型 API，为 AI 成员分配角色，通过群聊、@ 和自主交接完成复杂研发任务，并通过手机远程管理电脑上的 AI 工作。
 
-> **当前进度 · 0.1.0 预览版（PR #14–#28 已合入 `main`）**
-> 后台服务 `relayd` 已完成向 **TypeScript + Node.js 24（Electron 内置运行时，`node:sqlite` + 私有 Unix Domain Socket）** 的重构，不再打包独立 Python 3.12（DMG 从 **150M → 127M**，冷启动从 **750ms → 483ms**）。已支持**同时自动检测本机原生桌面应用与 CLI**（`Codex 原生应用` / `Codex CLI` / `Antigravity 原生应用` / `Antigravity CLI`）及 OpenAI 兼容 API、**创建群聊并内联创建 AI 成员与绑定角色**、**6 个系统内置基础角色 + 自定义角色**（支持全局与单群聊 **默认 / 增量补充 / 覆盖** 三种提示词模式）、真实 `@点名` 协作、独立只读审查自动交接、暂停/恢复（`chat.resume`）/终止/启动恢复（`recoverStaleRuns`）与验收。手机远程管理、Antigravity Sidecar 真机多轮联调、多轮真实退回返修验收与正式公证发布仍在规划/验证中。
+> **当前进度 · 0.1.0 预览版（`v0.1.0-preview` Pre-release 已发布）**
+> 后台服务 `relayd` 已完成向 **TypeScript + Node.js 24（Electron 内置运行时，`node:sqlite` + 私有 Unix Domain Socket）** 的重构，不再打包独立 Python 3.12（DMG 从 **150M → 127M**）。桌面端界面已聚焦为 **2 栏「协作群聊」主布局**（含居中欢迎引导页、群聊顶部轮次与当前执行成员指示，见 PR #31）。已支持**同时自动检测本机原生桌面应用与 CLI**（`Codex 原生应用` / `Codex CLI` / `Antigravity 原生应用` / `Antigravity CLI`）及 OpenAI 兼容 API、**创建群聊并内联创建 AI 成员与绑定角色**、**6 个系统内置基础角色 + 自定义角色**（支持全局与单群聊 **默认 / 增量补充 / 覆盖** 三种提示词模式）、真实 `@点名` 协作、独立只读审查自动交接、暂停/恢复（`chat.resume`）/终止/启动恢复（`recoverStaleRuns`）与验收。手机远程管理、Antigravity Sidecar 真机多轮联调与 Apple 正式公证仍在规划/验证中。
 
 ## Downloads
 
-登录有仓库访问权限的 GitHub 账号后，按系统选择下载。当前 [Releases](https://github.com/kevinvv03/Relay/releases) 尚未发布预编译 DMG，可从源码构建或使用本地打包脚本生成 `.dmg`。
+登录有仓库访问权限的 GitHub 账号后，按系统选择下载。Apple Silicon Mac 可直接下载 [`v0.1.0-preview`](https://github.com/kevinvv03/Relay/releases/tag/v0.1.0-preview) 预览版 DMG：
 
 | 系统 | 获取方式 | 桌面端支持情况 |
 | :--- | :--- | :--- |
-| macOS · Apple Silicon（M 系列） | [源码 ZIP][zip] 或[本机打包](#从源码构建) | 已验证，可生成 `Relay.app` / `Relay-0.1.0-arm64.zip` / `.dmg`（临时签名） |
+| macOS · Apple Silicon（M 系列） | [下载 DMG（127 MB）][dmg] · [SHA-256][sha] · [源码 ZIP][zip] | 已发布预览包（临时 ad-hoc 签名，未公证） |
 | macOS · Intel | [源码 ZIP][zip] | 暂不支持 Intel 打包 |
 | Windows | [源码 ZIP][zip] | 仅供查阅，暂无 Windows 构建流程 |
 | Linux | [源码 tar.gz][tar] | 可运行离线工程检查，暂无桌面安装包 |
 
+[dmg]: https://github.com/kevinvv03/Relay/releases/download/v0.1.0-preview/Relay-0.1.0-arm64.dmg
+[sha]: https://github.com/kevinvv03/Relay/releases/download/v0.1.0-preview/Relay-0.1.0-arm64.dmg.sha256
 [zip]: https://github.com/kevinvv03/Relay/archive/main.zip
 [tar]: https://github.com/kevinvv03/Relay/archive/main.tar.gz
+
+`Relay-0.1.0-arm64.dmg` SHA-256：`924f013bebd0f75adfd94360e8f0995baea5fbddd0881e12a986327f83cf9d22`
 
 **在其他 Apple Silicon Mac 上打开临时签名包（测试版）：**
 当前本地测试包使用 ad-hoc 签名，未经 Apple Developer ID 公证。若首次打开提示“无法验证开发者”，请在终端执行：
@@ -53,26 +57,17 @@ xattr -dr com.apple.quarantine /Applications/Relay.app
 | **OpenAI 兼容 API 接入** | 已实现，待付费端点实测 | 支持自定义 Base URL、模型名与连通性测试；API Key 使用 Electron `safeStorage` 加密存储，不写入 SQLite |
 | **建群内联建人与角色绑定** | 已实测通过 | 创建群聊时直接添加 AI 成员、绑定 Agent 与分配角色，事务持久化且重启可恢复 |
 | **角色与提示词库** | 已实测通过 | 内置 6 个基础角色（方案设计者、方案评审者、开发者、代码评审者、测试工程师、通用成员）+ 自定义角色；内置角色提示词支持 **默认 / 增量补充 / 覆盖** 三种配置（支持一键恢复默认） |
-| **真实群聊与自主审查交接** | 单轮已真机通过，多轮退回待真机复核 | 支持 `chat`（`@` 触发）、`repair_review`（自动交接至 `--ephemeral --sandbox read-only` 审查线程）、`review_once`（只读） |
-| **本地单文件副本工作台** | 已回归通过 | 保留版本差异、静态检查报告、笔记、人工阻塞/复核、验收、导出与 SQLite 恢复 |
-| **多轮真实退回返修 / 正式公证 / 手机端** | 规划中 / 待验证 | 多轮退回（A1→A2）、Antigravity 桌面 Sidecar 回显、Apple 公证与手机远程管理尚未完成真机交付 |
+| **真实群聊与自主审查交接** | 单轮已真机通过，多轮已自动化验证 | 支持 `chat`（`@` 触发）、`repair_review`（自动交接至 `--ephemeral --sandbox read-only` 审查线程）、`review_once`（只读），顶部显示轮次进度与当前执行成员 |
+| **多轮退回返修 / 正式公证 / 手机端** | 自动化已验证，真机待补齐 | 真实 HTTP 多轮返修（`changes_required` → 第 2 轮返修 → `approved` → `accepted`）已通过 `runtime.test.ts`；Antigravity 桌面 Sidecar 回显、Apple 公证与手机远程管理仍待验证 |
 
 ## 快速体验
 
-### 方式一：真实群聊与角色协作（需本机已登录 `codex` 或配置 OpenAI 兼容 API）
+### 真实群聊与角色协作（需本机已登录 `codex` 或配置 OpenAI 兼容 API）
 
 1. 打开侧栏 **Agent 连接** → **检测本机 Agent**，自动发现本机的 **原生应用** 与 **CLI**（`Codex 原生应用`、`Codex CLI`、`Antigravity 原生应用`、`Antigravity CLI`），点击 **确认接入**（也可手动添加 OpenAI 兼容 API）。
 2. （可选）打开 **角色与提示词**，查看 6 个系统内置基础角色，按需切换「默认系统提示词 / 系统提示词基础上增量补充 / 覆盖系统提示词」，或新建自定义角色。
 3. 点击侧栏 **新建群聊**，填写群名并选择隔离的 Git 项目目录，直接在弹窗内创建成员（如 `@开发者` 绑定 `开发者` 角色、`@代码评审者` 绑定 `代码评审者` 角色）。
 4. 在群聊中选择 **修复并审查（自动交接）**，输入任务并 `@开发者`。完成后 Relay 会自动捕获真实 `git diff` 并交由独立只读审查线程复核，最后由你验收。
-
-### 方式二：离线本地单文件工作台（无需 API 密钥）
-
-1. 在 **新建任务** 中选择 **修复并审查**，点击 **填入示例** → **开始接力**。
-2. 打开 **版本差异**，对比原始副本 A1 和整理后的 A2。
-3. 在 **检查报告** 确认 A2 没有遗留问题，点击 **验收 A2**，再将结果导出到新文件。原文件保持不变。
-
-![Relay 工作区中，settings.json 从 A1 的两条建议到 A2 的零条建议，等待用户验收](.github/assets/workspace.png)
 
 ## 核心引擎
 
