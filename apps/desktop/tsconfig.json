@@ -6,8 +6,13 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmitOnError": true,
-    "types": ["react", "react-dom"],
+    "types": [
+      "react",
+      "react-dom"
+    ],
     "outDir": "dist"
   },
-  "include": ["src"]
+  "include": [
+    "src/renderer"
+  ]
 }
