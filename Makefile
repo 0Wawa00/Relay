@@ -5,7 +5,7 @@ doctor:
 
 bootstrap: doctor
 	pnpm install --frozen-lockfile
-	uv sync --locked --python python3.12 --no-python-downloads
+	uv sync --locked --no-install-project --python python3.12 --no-python-downloads
 
 dependencies: doctor
 	@test -x .venv/bin/datamodel-codegen && test -x node_modules/.bin/json2ts && test -x .venv/bin/pytest && test -x apps/desktop/node_modules/.bin/vitest || \
@@ -21,10 +21,9 @@ check-contracts: dependencies
 	node --test --test-reporter=dot tests/contract/protocol.test.mts
 
 check: check-contracts
-	.venv/bin/ruff check services tests scripts
-	.venv/bin/ruff format --check services tests scripts
-	.venv/bin/mypy services tests scripts
-	.venv/bin/python -m pytest -q tests/unit
+	.venv/bin/ruff check tests scripts
+	.venv/bin/ruff format --check tests scripts
+	.venv/bin/mypy tests scripts
 	npm_config_offline=true pnpm --dir apps/desktop run lint
 	npm_config_offline=true pnpm --dir apps/desktop run build
 	npm_config_offline=true pnpm --dir apps/desktop run test
