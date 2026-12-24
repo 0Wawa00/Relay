@@ -1,18 +1,30 @@
 import { chmodSync, existsSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
+import { agentDispatch } from "./agents.js";
+import { chatDispatch } from "./chat.js";
 import { ensureDataDir, type Data } from "./db.js";
 import { groupDispatch } from "./groups.js";
 import { roleDispatch } from "./roles.js";
 import { workspaceDispatch } from "./workspace.js";
 
-export function dispatch(dataDir: string, method: string, params: Data): Data {
+export async function dispatch(
+  dataDir: string,
+  method: string,
+  params: Data,
+): Promise<Data> {
   if (method === "system.status") {
     return {
       runtime: `node-${process.versions.node}`,
       mode: "local",
       transport: "unix-socket",
     };
+  }
+  if (method.startsWith("agent.")) {
+    return agentDispatch(dataDir, method, params);
+  }
+  if (method.startsWith("chat.")) {
+    return chatDispatch(dataDir, method, params);
   }
   if (method.startsWith("role.")) {
     return roleDispatch(dataDir, method, params);

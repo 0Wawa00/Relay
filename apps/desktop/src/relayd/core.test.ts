@@ -21,9 +21,9 @@ afterEach(() => {
 });
 
 describe("TS relayd core", () => {
-  it("lists 6 built-in roles, supports 3 prompt modes, legacy alias, and custom roles", () => {
+  it("lists 6 built-in roles, supports 3 prompt modes, legacy alias, and custom roles", async () => {
     const data = makeTmp();
-    const rolesRes = dispatch(data, "role.list", {}) as {
+    const rolesRes = (await dispatch(data, "role.list", {})) as {
       roles: Array<{ id: string; promptMode: string; effectivePrompt: string }>;
     };
     expect(rolesRes.roles.map((r) => r.id)).toEqual([
@@ -35,40 +35,40 @@ describe("TS relayd core", () => {
       "general",
     ]);
 
-    const appended = dispatch(data, "role.configure", {
+    const appended = (await dispatch(data, "role.configure", {
       id: "developer",
       promptMode: "append",
       promptText: "禁止跳过测试",
-    }) as { role: { promptMode: string; effectivePrompt: string } };
+    })) as { role: { promptMode: string; effectivePrompt: string } };
     expect(appended.role.promptMode).toBe("append");
     expect(appended.role.effectivePrompt).toContain("禁止跳过测试");
 
-    const custom = dispatch(data, "role.createCustom", {
+    const custom = (await dispatch(data, "role.createCustom", {
       name: "安全审计员",
       description: "检查越权",
       accessMode: "read_only",
       promptText: "扫描敏感凭据",
       structuredVerdict: true,
-    }) as { role: { id: string; name: string } };
+    })) as { role: { id: string; name: string } };
     expect(custom.role.id.startsWith("custom_")).toBe(true);
 
-    const updated = dispatch(data, "role.updateCustom", {
+    const updated = (await dispatch(data, "role.updateCustom", {
       id: custom.role.id,
       name: "安全专家",
       description: "更新描述",
       accessMode: "read_only",
       promptText: "检查注入与越权",
       structuredVerdict: true,
-    }) as { role: { name: string } };
+    })) as { role: { name: string } };
     expect(updated.role.name).toBe("安全专家");
 
-    const reset = dispatch(data, "role.reset", { id: "developer" }) as {
+    const reset = (await dispatch(data, "role.reset", { id: "developer" })) as {
       role: { promptMode: string };
     };
     expect(reset.role.promptMode).toBe("default");
   });
 
-  it("creates groups transactionally, keeps scoped prompts isolated, and removes orphans", () => {
+  it("creates groups transactionally, keeps scoped prompts isolated, and removes orphans", async () => {
     const data = makeTmp();
     withDb(data, (db) => {
       db.prepare(
@@ -78,7 +78,7 @@ describe("TS relayd core", () => {
       ).run();
     });
 
-    const created = dispatch(data, "group.create", {
+    const created = (await dispatch(data, "group.create", {
       name: "Repair Crew",
       members: [
         {
@@ -94,7 +94,7 @@ describe("TS relayd core", () => {
           agentId: "a1",
         },
       ],
-    }) as {
+    })) as {
       group: {
         id: string;
         members: Array<{
@@ -110,7 +110,7 @@ describe("TS relayd core", () => {
     expect(created.group.members[1]?.roleName).toBe("代码评审者");
 
     // Global developer stays default
-    const roles = dispatch(data, "role.list", {}) as {
+    const roles = (await dispatch(data, "role.list", {})) as {
       roles: Array<{ id: string; promptMode: string }>;
     };
     expect(roles.roles.find((r) => r.id === "developer")?.promptMode).toBe(
@@ -131,7 +131,7 @@ describe("TS relayd core", () => {
       ).run(created.group.id);
     });
 
-    dispatch(data, "group.remove", { id: created.group.id });
+    await dispatch(data, "group.remove", { id: created.group.id });
     withDb(data, (db) => {
       const m = db
         .prepare("SELECT count(*) AS cnt FROM group_messages")
@@ -144,37 +144,37 @@ describe("TS relayd core", () => {
     });
   });
 
-  it("supports local copy workflow and idempotent commandId", () => {
+  it("supports local copy workflow and idempotent commandId", async () => {
     const data = makeTmp();
-    const first = dispatch(data, "local.create", {
+    const first = (await dispatch(data, "local.create", {
       commandId: "cmd-1",
       title: "Fix JSON",
       name: "settings.json",
       mode: "repair_review",
       requirement: "Normalize whitespace",
       source: '{"a": 1  }',
-    }) as { id: string; revision: number; state: string; versions: string[]; current: { digest: string } };
+    })) as { id: string; revision: number; state: string; versions: string[]; current: { digest: string } };
     expect(first.versions.length).toBe(2);
     expect(first.state).toBe("pending");
 
     // Same commandId returns identical snapshot
-    const replay = dispatch(data, "local.create", {
+    const replay = (await dispatch(data, "local.create", {
       commandId: "cmd-1",
       title: "Fix JSON",
       name: "settings.json",
       mode: "repair_review",
       requirement: "Normalize whitespace",
       source: '{"a": 1  }',
-    }) as { id: string };
+    })) as { id: string };
     expect(replay.id).toBe(first.id);
 
-    const accepted = dispatch(data, "local.update", {
+    const accepted = (await dispatch(data, "local.update", {
       commandId: "cmd-2",
       id: first.id,
       revision: first.revision,
       action: "accept",
       digest: first.current.digest,
-    }) as { state: string };
+    })) as { state: string };
     expect(accepted.state).toBe("accepted");
   });
 
