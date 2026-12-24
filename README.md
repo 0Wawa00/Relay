@@ -16,8 +16,8 @@
 
 Relay 是一款面向研发者的 AI 群聊协作产品。用户可以接入已有的 Code Agent 或大模型 API，为 AI 成员分配角色，通过群聊、@ 和自主交接完成复杂研发任务，并通过手机远程管理电脑上的 AI 工作。
 
-> **当前进度 · 0.1.0 预览版（PR #14–#16 待合入主线）**
-> 已打通本机 **Codex CLI** 探测与连接、OpenAI 兼容 API（系统安全存储加密密钥）、**创建群聊并内联创建 AI 成员与绑定角色**、**6 个系统内置基础角色 + 自定义角色**（内置角色提示词支持默认 / 增量补充 / 覆盖三种模式）、真实 `@点名` 协作、独立只读审查自动交接、真实 `git diff` 快照及暂停/终止/验收。手机远程管理、Antigravity 桌面原生回显与正式公证发布仍在规划中。
+> **当前进度 · 0.1.0 预览版（PR #14–#19 已合入 `main`）**
+> 已支持**同时自动检测本机原生桌面应用与 CLI**（`Codex 原生应用` / `Codex CLI` / `Antigravity 原生应用` / `Antigravity CLI`）及 OpenAI 兼容 API（系统安全存储加密密钥）、**创建群聊并内联创建 AI 成员与绑定角色**、**6 个系统内置基础角色 + 自定义角色**（内置角色提示词支持默认 / 增量补充 / 覆盖三种模式）、真实 `@点名` 协作、独立只读审查自动交接、真实 `git diff` 快照、暂停/终止/验收，以及全新 `R` 品牌图标。手机远程管理、Antigravity 原生窗口双向 Sidecar 消息注入、多轮真实退回返修验收与正式公证发布仍在规划/验证中。
 
 ## Downloads
 
@@ -46,8 +46,10 @@ xattr -dr com.apple.quarantine /Applications/Relay.app
 
 | 能力 | 状态 | 说明 |
 | :--- | :--- | :--- |
-| **Codex CLI 接入** | 已实测通过 | 打包运行时已检测 `codex-cli 0.179.0`（`Logged in using ChatGPT`），并在隔离 Git 仓库内跑通真实修改、测试、只读审查自动交接与验收 |
-| **Antigravity CLI（`agy`）接入** | 已实现入口，待真机安装实测 | 支持本机检测与路径配置；未在 `PATH` 找到 `agy` 时诚实报告不可用与提示 |
+| **Codex 原生应用（App Server）** | 握手已实测，多轮接管待 E2E | 纯标准库 RFC 6455 WebSocket 直连 `~/.codex/app-server-control/app-server-control.sock`，打包运行时已实测连接本机 Codex App Server `0.180.0`；支持持久开发线程与独立只读审查线程 |
+| **Codex CLI 接入** | 已实测通过 | 保留无头 CLI 通道；打包运行时已检测 `codex-cli 0.179.0`（`Logged in using ChatGPT`），并在隔离 Git 仓库内跑通真实修改、测试、只读审查自动交接与验收 |
+| **Antigravity 原生应用（Sidecar）** | 探测已实现，双向注入待开发 | 自动读取 `/Applications/Antigravity.app` 版本并检测 `agentapi` 与 `ANTIGRAVITY_LS_ADDRESS`；独立启动无 Sidecar 注入时诚实标为 `needs_login` |
+| **Antigravity CLI（`agy`）接入** | 已实现入口，待真机安装实测 | 保留 CLI 探测与路径配置；未在 `PATH` 找到 `agy` 时诚实报告不可用与提示 |
 | **OpenAI 兼容 API 接入** | 已实现，待付费端点实测 | 支持自定义 Base URL、模型名与连通性测试；API Key 使用 Electron `safeStorage` 加密存储，不写入 SQLite |
 | **建群内联建人与角色绑定** | 已实测通过 | 创建群聊时直接添加 AI 成员、绑定 Agent 与分配角色，事务持久化且重启可恢复 |
 | **角色与提示词库** | 已实测通过 | 内置 6 个基础角色（方案设计者、方案评审者、开发者、代码评审者、测试工程师、通用成员）+ 自定义角色；内置角色提示词支持 **默认 / 增量补充 / 覆盖** 三种配置（支持一键恢复默认） |
@@ -59,7 +61,7 @@ xattr -dr com.apple.quarantine /Applications/Relay.app
 
 ### 方式一：真实群聊与角色协作（需本机已登录 `codex` 或配置 OpenAI 兼容 API）
 
-1. 打开侧栏 **Agent 连接** → **检测本机 Agent** → 一键接入 **Codex CLI**（或手动添加 OpenAI 兼容 API）。
+1. 打开侧栏 **Agent 连接** → **检测本机 Agent**，自动发现本机的 **原生应用** 与 **CLI**（`Codex 原生应用`、`Codex CLI`、`Antigravity 原生应用`、`Antigravity CLI`），点击 **确认接入**（也可手动添加 OpenAI 兼容 API）。
 2. （可选）打开 **角色与提示词**，查看 6 个系统内置基础角色，按需切换「默认系统提示词 / 系统提示词基础上增量补充 / 覆盖系统提示词」，或新建自定义角色。
 3. 点击侧栏 **新建群聊**，填写群名并选择隔离的 Git 项目目录，直接在弹窗内创建成员（如 `@开发者` 绑定 `开发者` 角色、`@代码评审者` 绑定 `代码评审者` 角色）。
 4. 在群聊中选择 **修复并审查（自动交接）**，输入任务并 `@开发者`。完成后 Relay 会自动捕获真实 `git diff` 并交由独立只读审查线程复核，最后由你验收。
