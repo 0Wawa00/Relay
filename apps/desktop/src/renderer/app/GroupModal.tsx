@@ -6,22 +6,27 @@ import {
   type AgentRole,
   type Group,
   type GroupMemberDraft,
+  type RoleSpec,
 } from "./model";
 
 export function GroupEditor({
   initial,
   agents,
+  roles,
   busy,
   onPickWorkspace,
   onManageAgents,
+  onManageRoles,
   onSubmit,
   onCancel,
 }: {
   initial?: Group;
   agents: AgentConnection[];
+  roles?: RoleSpec[];
   busy: boolean;
   onPickWorkspace: () => Promise<string>;
   onManageAgents: () => void;
+  onManageRoles?: () => void;
   onSubmit: (params: {
     name: string;
     workspacePath: string;
@@ -30,6 +35,9 @@ export function GroupEditor({
   }) => Promise<void>;
   onCancel: () => void;
 }) {
+  const builtinRoles = (roles || []).filter((r) => r.source === "builtin");
+  const customRoles = (roles || []).filter((r) => r.source === "custom");
+  const hasDynamicRoles = builtinRoles.length > 0 || customRoles.length > 0;
   const defaultAgentId =
     agents.find((a) => a.status === "available")?.id || agents[0]?.id || "";
   const [name, setName] = useState(initial?.name || "");
@@ -52,8 +60,8 @@ export function GroupEditor({
             agentId: defaultAgentId,
           },
           {
-            displayName: "审查者",
-            role: "reviewer",
+            displayName: "代码评审者",
+            role: "code_reviewer",
             agentId: defaultAgentId,
           },
         ],
@@ -178,6 +186,12 @@ export function GroupEditor({
       <div className="members-header">
         <b>群内 AI 成员（{members.length}）</b>
         <div className="actions">
+          {onManageRoles && (
+            <button type="button" onClick={onManageRoles}>
+              <Settings2 size={14} />
+              管理角色
+            </button>
+          )}
           <button type="button" onClick={onManageAgents}>
             <Settings2 size={14} />
             配置 Agent
@@ -214,11 +228,34 @@ export function GroupEditor({
                 updateMember(idx, { role: e.target.value as AgentRole })
               }
             >
-              {(Object.keys(roleLabels) as AgentRole[]).map((role) => (
-                <option key={role} value={role}>
-                  {roleLabels[role]}
-                </option>
-              ))}
+              {hasDynamicRoles ? (
+                <>
+                  <optgroup label="系统内置基础角色">
+                    {builtinRoles.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {customRoles.length > 0 && (
+                    <optgroup label="自定义角色">
+                      {customRoles.map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </>
+              ) : (
+                Object.keys(roleLabels)
+                  .filter((k) => k !== "reviewer")
+                  .map((role) => (
+                    <option key={role} value={role}>
+                      {roleLabels[role]}
+                    </option>
+                  ))
+              )}
             </select>
             <select
               aria-label={`成员 ${idx + 1} Agent`}

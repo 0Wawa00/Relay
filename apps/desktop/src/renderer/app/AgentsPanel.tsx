@@ -146,13 +146,13 @@ export function AgentsPanel({
                 const next = e.target.value as AgentKind;
                 setKind(next);
                 if (next === "codex_cli") setEndpoint("codex");
-                else if (next === "claude_cli") setEndpoint("claude");
+                else if (next === "antigravity_cli") setEndpoint("agy");
                 else setEndpoint("https://api.openai.com/v1");
               }}
             >
               <option value="openai_compat">OpenAI 兼容 API</option>
               <option value="codex_cli">Codex CLI</option>
-              <option value="claude_cli">Claude Code CLI</option>
+              <option value="antigravity_cli">Antigravity CLI (agy)</option>
             </select>
           </label>
           <label>
@@ -174,7 +174,7 @@ export function AgentsPanel({
                   ? "https://api.openai.com/v1"
                   : kind === "codex_cli"
                     ? "codex"
-                    : "claude"
+                    : "agy"
               }
               onChange={(e) => setEndpoint(e.target.value)}
             />
@@ -222,8 +222,8 @@ export function AgentsPanel({
       <div className="agent-list">
         {agents.length === 0 ? (
           <small className="empty-hint">
-            尚未配置 Agent 连接。点击「检测本机 Agent」可快速接入已登录的 Codex
-            或 Claude CLI，也可添加 OpenAI 兼容 API。
+            尚未配置 Agent 连接。点击「检测本机 Agent」可快速接入 Codex CLI
+            或 Antigravity CLI（agy），也可添加 OpenAI 兼容 API。
           </small>
         ) : (
           agents.map((agent) => (
