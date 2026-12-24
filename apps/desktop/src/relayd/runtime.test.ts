@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -178,5 +179,94 @@ describe("relayd runtime helpers", () => {
 
     setCancelMarker(dir, "sid-123", "run-1", "stop", "prompt");
     clearCancelMarker(dir, "sid-123");
+  });
+
+  it("runs a full multi-round repair_review rework loop via real HTTP", async () => {
+    const dir = makeTempDir();
+    let devCalls = 0;
+    let revCalls = 0;
+    const server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk: Buffer) => {
+        body += chunk.toString();
+      });
+      req.on("end", () => {
+        const parsed = JSON.parse(body) as {
+          messages?: Array<{ role: string; content: string }>;
+        };
+        const sys = parsed.messages?.[0]?.content ?? "";
+        let reply: string;
+        if (sys.includes("代码评审者")) {
+          revCalls += 1;
+          reply =
+            revCalls === 1
+              ? '发现遗漏边界条件\n```json\n{"verdict":"changes_required","blocking":["补充除零测试"],"summary":"缺少除零保护"}\n```'
+              : '已核对修复与测试\n```json\n{"verdict":"approved","blocking":[],"summary":"全部阻塞项已解决"}\n```';
+        } else {
+          devCalls += 1;
+          reply =
+            devCalls === 1
+              ? "第 1 轮已提交初稿"
+              : "第 2 轮已补充除零保护与测试";
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { content: reply } }] }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const addr = server.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+
+    try {
+      const now = nowIso();
+      withTx(dir, (db) => {
+        db.prepare(
+          `INSERT INTO agent_connections
+           (id, name, kind, endpoint, model, has_secret, status, detail, checked_at, created_at)
+           VALUES ('a1', 'MockOAI', 'openai_compat', ?, 'test-model', 0, 'available', '', ?, ?)`,
+        ).run(`http://127.0.0.1:${port}`, now, now);
+        db.prepare(
+          `INSERT INTO groups (id, name, workspace_path, description, revision, created_at)
+           VALUES ('g1', 'Rework Crew', '', '', 1, ?)`,
+        ).run(now);
+        db.prepare(
+          `INSERT INTO group_members
+           (id, group_id, display_name, role, agent_id, prompt_mode, prompt_text, session_id, sort_order, created_at)
+           VALUES ('m1', 'g1', '开发', 'developer', 'a1', '', '', '', 0, ?),
+                  ('m2', 'g1', '审查', 'code_reviewer', 'a1', '', '', '', 1, ?)`,
+        ).run(now, now);
+      });
+
+      const sent = chatDispatch(dir, "chat.send", {
+        groupId: "g1",
+        mode: "repair_review",
+        content: "@开发 实现安全除法",
+      });
+      const runId = (sent.run as { id: string }).id;
+
+      let state = "running";
+      let round = 0;
+      let verdict = "";
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        const st = chatDispatch(dir, "chat.state", { groupId: "g1" });
+        const run = st.activeRun as { state: string; round: number; latestVerdict: string };
+        state = run.state;
+        round = run.round;
+        verdict = run.latestVerdict;
+        if (state !== "running") break;
+      }
+
+      expect(devCalls).toBe(2);
+      expect(revCalls).toBe(2);
+      expect(round).toBe(2);
+      expect(verdict).toBe("approved");
+      expect(state).toBe("awaiting_accept");
+
+      const accepted = chatDispatch(dir, "chat.accept", { runId });
+      expect((accepted.run as { state: string }).state).toBe("accepted");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });
