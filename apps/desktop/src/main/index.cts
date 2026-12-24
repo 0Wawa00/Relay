@@ -21,6 +21,7 @@ const allowed = new Set([
   "agent.remove",
   "agent.test",
   "agent.startCodexDaemon",
+  "agent.bindAntigravitySession",
   "role.list",
   "role.configure",
   "role.reset",

@@ -157,6 +157,7 @@ export type GroupMemberDraft = {
   agentId: string;
   promptMode?: "" | PromptMode;
   promptText?: string;
+  sessionId?: string;
 };
 
 export type GroupMember = {
@@ -169,6 +170,7 @@ export type GroupMember = {
   rolePromptMode?: PromptMode;
   promptMode?: "" | PromptMode;
   promptText?: string;
+  sessionId?: string;
   structuredVerdict?: boolean;
   agentId: string;
   sortOrder: number;
@@ -262,6 +264,16 @@ declare global {
           detail: string;
           endpoint: string;
           diagnostics: AgentDiagnostics;
+        };
+      }>;
+      bindAntigravitySession(
+        conversationId: string,
+        workspacePath: string,
+      ): Promise<{
+        binding: {
+          conversationId: string;
+          workspaceUris: string[];
+          transcriptPath: string;
         };
       }>;
       listRoles(): Promise<{ roles: RoleSpec[] }>;

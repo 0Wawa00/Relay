@@ -98,6 +98,12 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         resources / "relayd",
         ignore=shutil.ignore_patterns("__pycache__"),
     )
+    if Path("integrations").is_dir():
+        shutil.copytree(
+            "integrations",
+            resources / "integrations",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", bundle], check=True)
     subprocess.run(["codesign", "--verify", "--strict", "--deep", bundle], check=True)
     target = out / "Relay.app"

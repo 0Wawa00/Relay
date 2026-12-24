@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld("relay", {
   testAgent: (id: string) => ipcRenderer.invoke("relay", "agent.test", { id }),
   startCodexDaemon: () =>
     ipcRenderer.invoke("relay", "agent.startCodexDaemon", {}),
+  bindAntigravitySession: (conversationId: string, workspacePath: string) =>
+    ipcRenderer.invoke("relay", "agent.bindAntigravitySession", {
+      conversationId,
+      workspacePath,
+    }),
   listRoles: () => ipcRenderer.invoke("relay", "role.list", {}),
   configureRole: (params: unknown) =>
     ipcRenderer.invoke("relay", "role.configure", params),
