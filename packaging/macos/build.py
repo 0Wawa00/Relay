@@ -47,6 +47,7 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
             out / "swift-cache",
             "packaging/macos/icon.swift",
             iconset,
+            "packaging/macos/relay-icon.png",
         ],
         check=True,
     )
