@@ -211,6 +211,12 @@ export function GroupEditor({
       )}
 
       <div className="member-rows">
+        <div className="member-row-head">
+          <span>显示名称（用于 @）</span>
+          <span>角色分工</span>
+          <span>绑定 Agent</span>
+          <span />
+        </div>
         {members.map((m, idx) => (
           <div className="member-row" key={m.id || idx}>
             <input

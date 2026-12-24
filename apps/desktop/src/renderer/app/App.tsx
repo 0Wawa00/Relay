@@ -80,10 +80,12 @@ function Badge({ task }: { task: Row }) {
 }
 function Modal({
   title,
+  wide,
   children,
   close,
 }: {
   title: string;
+  wide?: boolean;
   children: ReactNode;
   close: () => void;
 }) {
@@ -94,14 +96,18 @@ function Modal({
     return () => d.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
-      <div className="row">
+    <dialog
+      ref={ref}
+      className={wide ? "modal wide" : "modal"}
+      onCancel={close}
+    >
+      <div className="modal-head">
         <h3>{title}</h3>
-        <button aria-label="关闭" onClick={close}>
-          <X size={17} />
+        <button className="modal-close" aria-label="关闭" onClick={close}>
+          <X size={16} />
         </button>
       </div>
-      {children}
+      <div className="modal-body">{children}</div>
     </dialog>
   );
 }
@@ -833,6 +839,12 @@ export function App() {
       </aside>
       {modal && (
         <Modal
+          wide={[
+            "agents",
+            "roles",
+            "group-create",
+            "group-edit",
+          ].includes(modal)}
           title={
             {
               about: "关于本地工作区",
