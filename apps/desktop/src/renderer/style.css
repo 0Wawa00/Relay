@@ -1076,3 +1076,38 @@ button.link.mini {
   color: var(--accent);
   font-weight: 600;
 }
+.roles-panel,
+.role-section,
+.role-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.roles-panel {
+  min-width: min(680px, 84vw);
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.role-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafafe;
+}
+.role-editor {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.checkbox-row {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.checkbox-row input {
+  width: auto;
+}

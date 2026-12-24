@@ -20,6 +20,7 @@ from typing import Any
 
 from .agents import cli_env, resolve_cli
 from .groups import get_group
+from .roles import build_execution_prompt, resolve_role
 from .workspace import text
 
 Data = dict[str, Any]
@@ -470,7 +471,7 @@ def _run_codex_exec(
         output_file.unlink(missing_ok=True)
 
 
-def _run_claude_cli(
+def _run_antigravity_cli(
     *,
     run_id: str,
     binary: str,
@@ -478,7 +479,7 @@ def _run_claude_cli(
     prompt: str,
     timeout: int = DEFAULT_TIMEOUT_SEC,
 ) -> tuple[bool, str, str]:
-    cmd = [binary, "-p", prompt]
+    cmd = [binary, prompt]
     cwd = workspace_path if workspace_path and Path(workspace_path).is_dir() else None
     try:
         proc = subprocess.Popen(
@@ -507,10 +508,10 @@ def _run_claude_cli(
             return False, "", err[-600:]
         out = stdout.strip()
         if not out:
-            return False, "", "Claude CLI 未返回有效文本结果"
+            return False, "", "Antigravity CLI 未返回有效文本结果"
         return True, out, ""
     except OSError as exc:
-        return False, "", f"启动 Claude CLI 失败：{exc}"
+        return False, "", f"启动 Antigravity CLI 失败：{exc}"
 
 
 def _run_openai_compat(
@@ -599,11 +600,11 @@ def _execute_member(
             read_only=read_only,
             ephemeral=ephemeral,
         )
-    if kind == "claude_cli":
+    if kind == "antigravity_cli":
         binary = resolve_cli(kind, agent["endpoint"])
         if not binary:
-            return False, "", f"未找到 claude 可执行文件：{agent['endpoint']}"
-        return _run_claude_cli(
+            return False, "", f"未找到 Antigravity CLI（agy）：{agent['endpoint']}"
+        return _run_antigravity_cli(
             run_id=run_id,
             binary=binary,
             workspace_path=workspace_path,
@@ -619,28 +620,16 @@ def _execute_member(
     )
 
 
-def _reviewer_system_prompt(role: str) -> str:
-    return (
-        f"你是 Relay 协作群中的独立审查成员（角色：{role}）。"
-        "你运行在只读、无历史上下文的独立线程中，不能修改代码。"
-        "请严格依据用户原始要求、当前代码差异和实际验证事实进行逐项核对。"
-        "不要凭猜测放行。\n"
-        "请在回复最后附上一个 JSON 代码块：\n"
-        "```json\n"
-        '{"verdict": "approved" | "changes_required" | "needs_info", '
-        '"blocking": ["仅列出阻塞问题，无阻塞则为空数组"], '
-        '"summary": "一句话总结"}\n'
-        "```"
-    )
+def _member_role_spec(data: Path, member: Data) -> Data:
+    return resolve_role(data, str(member["role"]))
 
 
-def _developer_system_prompt(role: str) -> str:
-    return (
-        f"你是 Relay 协作群中的开发成员（角色：{role}）。"
-        "请围绕用户需求在当前项目目录中完成最小、准确的修改，并运行相关测试验证。"
-        "不要跳过检查，不要声称未运行的测试已通过，不要自行核销审查阻塞项。"
-        "完成后简要说明：修改了哪些文件、运行了什么测试及结果。"
-    )
+def _is_reviewer_member(member: Data) -> bool:
+    return str(member.get("role", "")) in (
+        "code_reviewer",
+        "reviewer",
+        "design_reviewer",
+    ) or bool(member.get("structuredVerdict"))
 
 
 def _run_pipeline_worker(
@@ -657,7 +646,10 @@ def _run_pipeline_worker(
     try:
         group = get_group(data, {"id": group_id})
         members: list[Data] = group["members"]
-        reviewer = next((m for m in members if m["role"] == "reviewer"), None)
+        reviewer = next(
+            (m for m in members if m["role"] in ("code_reviewer", "reviewer")),
+            next((m for m in members if _is_reviewer_member(m)), None),
+        )
 
         if mode == "chat":
             for member in targets:
@@ -665,6 +657,9 @@ def _run_pipeline_worker(
                     _update_run(data, run_id, state="stopped", activeMemberId="")
                     return
                 _update_run(data, run_id, activeMemberId=member["id"])
+                role_spec = _member_role_spec(data, member)
+                read_only = role_spec["accessMode"] != "workspace_write"
+                ephemeral = bool(role_spec.get("structuredVerdict"))
                 msg = _insert_message(
                     data,
                     group_id=group_id,
@@ -677,27 +672,22 @@ def _run_pipeline_worker(
                     run_id=run_id,
                     mode=mode,
                 )
-                read_only = member["role"] in ("reviewer", "architect", "general")
                 ok, reply, err = _execute_member(
                     data=data,
                     run_id=run_id,
                     member=member,
                     workspace_path=workspace_path,
                     prompt=requirement,
-                    system_prompt=(
-                        _reviewer_system_prompt(member["role"])
-                        if member["role"] == "reviewer"
-                        else _developer_system_prompt(member["role"])
-                    ),
+                    system_prompt=build_execution_prompt(role_spec),
                     read_only=read_only,
-                    ephemeral=(member["role"] == "reviewer"),
+                    ephemeral=ephemeral,
                     secrets=secrets,
                 )
                 diff = capture_workspace_diff(workspace_path) if not read_only else ""
                 if ok:
                     verdict, _, _ = (
                         parse_review_verdict(reply)
-                        if member["role"] == "reviewer"
+                        if role_spec.get("structuredVerdict")
                         else ("", [], "")
                     )
                     _update_message(
@@ -728,10 +718,11 @@ def _run_pipeline_worker(
 
         if mode == "review_once":
             target = (
-                next((m for m in targets if m["role"] == "reviewer"), None)
+                next((m for m in targets if _is_reviewer_member(m)), None)
                 or reviewer
                 or targets[0]
             )
+            role_spec = _member_role_spec(data, target)
             diff = capture_workspace_diff(workspace_path)
             _update_run(
                 data,
@@ -762,7 +753,7 @@ def _run_pipeline_worker(
                 member=target,
                 workspace_path=workspace_path,
                 prompt=review_prompt,
-                system_prompt=_reviewer_system_prompt(target["role"]),
+                system_prompt=build_execution_prompt(role_spec),
                 read_only=True,
                 ephemeral=True,
                 secrets=secrets,
@@ -844,14 +835,15 @@ def _run_pipeline_worker(
             else:
                 dev_prompt = f"用户需求：\n{requirement}"
 
+            dev_role_spec = _member_role_spec(data, dev)
             ok, dev_reply, dev_err = _execute_member(
                 data=data,
                 run_id=run_id,
                 member=dev,
                 workspace_path=workspace_path,
                 prompt=dev_prompt,
-                system_prompt=_developer_system_prompt(dev["role"]),
-                read_only=False,
+                system_prompt=build_execution_prompt(dev_role_spec),
+                read_only=(dev_role_spec["accessMode"] != "workspace_write"),
                 ephemeral=False,
                 secrets=secrets,
             )
@@ -939,13 +931,14 @@ def _run_pipeline_worker(
                 f"第 {round_num} 轮代码差异快照：\n{diff or '（无 git 差异）'}\n\n"
                 f"开发者交付说明（仅供参考，请以代码与测试证据为准）：\n{dev_reply[:2000]}"
             )
+            rev_role_spec = _member_role_spec(data, reviewer)
             ok, rev_reply, rev_err = _execute_member(
                 data=data,
                 run_id=run_id,
                 member=reviewer,
                 workspace_path=workspace_path,
                 prompt=rev_prompt,
-                system_prompt=_reviewer_system_prompt(reviewer["role"]),
+                system_prompt=build_execution_prompt(rev_role_spec),
                 read_only=True,
                 ephemeral=True,
                 secrets=secrets,
@@ -1140,7 +1133,7 @@ def send_chat(data: Path, params: Data) -> Data:
 
     if mode in ("repair_review", "review_once") and not targets:
         if mode == "review_once":
-            rev = next((m for m in members if m["role"] == "reviewer"), None)
+            rev = next((m for m in members if _is_reviewer_member(m)), None)
             targets = [rev] if rev else [members[0]]
         else:
             dev = next((m for m in members if m["role"] == "developer"), None)

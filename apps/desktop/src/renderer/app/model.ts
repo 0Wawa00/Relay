@@ -43,23 +43,20 @@ export type Task = Row &
     };
     events: { actor: string; at: string; version: number; message: string }[];
   };
-export type AgentKind = "codex_cli" | "claude_cli" | "openai_compat";
+export type AgentKind = "codex_cli" | "antigravity_cli" | "openai_compat";
 export type AgentStatus =
   | "available"
   | "needs_login"
   | "unavailable"
   | "unverified"
   | "error";
-export type AgentRole =
-  | "developer"
-  | "reviewer"
-  | "tester"
-  | "architect"
-  | "general";
+export type AgentRole = string;
+export type PromptMode = "default" | "append" | "override";
+export type RoleAccessMode = "read_only" | "workspace_write";
 
 export const agentKindLabels: Record<AgentKind, string> = {
   codex_cli: "Codex CLI",
-  claude_cli: "Claude Code CLI",
+  antigravity_cli: "Antigravity CLI",
   openai_compat: "OpenAI 兼容 API",
 };
 
@@ -71,12 +68,39 @@ export const agentStatusLabels: Record<AgentStatus, string> = {
   error: "异常",
 };
 
-export const roleLabels: Record<AgentRole, string> = {
+export const promptModeLabels: Record<PromptMode, string> = {
+  default: "默认系统提示词",
+  append: "系统提示词基础上增量补充",
+  override: "覆盖系统提示词",
+};
+
+export const accessModeLabels: Record<RoleAccessMode, string> = {
+  read_only: "只读",
+  workspace_write: "可写项目目录",
+};
+
+export const roleLabels: Record<string, string> = {
+  architect: "方案设计者",
+  design_reviewer: "方案评审者",
   developer: "开发者",
-  reviewer: "审查者",
-  tester: "测试",
-  architect: "架构师",
+  code_reviewer: "代码评审者",
+  reviewer: "代码评审者",
+  tester: "测试工程师",
   general: "通用成员",
+};
+
+export type RoleSpec = {
+  id: string;
+  name: string;
+  description: string;
+  source: "builtin" | "custom";
+  accessMode: RoleAccessMode;
+  structuredVerdict: boolean;
+  defaultPrompt: string;
+  promptMode: PromptMode;
+  promptText: string;
+  effectivePrompt: string;
+  updatedAt?: string;
 };
 
 export type DetectedAgent = {
@@ -113,6 +137,11 @@ export type GroupMember = {
   id: string;
   displayName: string;
   role: AgentRole;
+  roleName?: string;
+  roleSource?: "builtin" | "custom";
+  roleAccessMode?: RoleAccessMode;
+  rolePromptMode?: PromptMode;
+  structuredVerdict?: boolean;
   agentId: string;
   sortOrder: number;
   createdAt: string;
@@ -199,6 +228,29 @@ declare global {
       }): Promise<{ agent: AgentConnection }>;
       removeAgent(id: string): Promise<{ removed: boolean; id: string }>;
       testAgent(id: string): Promise<{ agent: AgentConnection }>;
+      listRoles(): Promise<{ roles: RoleSpec[] }>;
+      configureRole(params: {
+        id: string;
+        promptMode: PromptMode;
+        promptText: string;
+      }): Promise<{ role: RoleSpec }>;
+      resetRole(id: string): Promise<{ role: RoleSpec }>;
+      createCustomRole(params: {
+        name: string;
+        description: string;
+        accessMode: RoleAccessMode;
+        promptText: string;
+        structuredVerdict: boolean;
+      }): Promise<{ role: RoleSpec }>;
+      updateCustomRole(params: {
+        id: string;
+        name: string;
+        description: string;
+        accessMode: RoleAccessMode;
+        promptText: string;
+        structuredVerdict: boolean;
+      }): Promise<{ role: RoleSpec }>;
+      removeCustomRole(id: string): Promise<{ removed: boolean; id: string }>;
       listGroups(): Promise<{ groups: Group[] }>;
       getGroup(id: string): Promise<{ group: Group }>;
       createGroup(params: {

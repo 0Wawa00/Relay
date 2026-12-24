@@ -10,11 +10,15 @@ from pathlib import Path
 from typing import Any
 
 from .agents import ensure_tables as ensure_agent_tables
+from .roles import (
+    BUILTIN_ROLES,
+    canonical_role_id,
+    role_exists,
+)
+from .roles import ensure_tables as ensure_role_tables
 from .workspace import text
 
 Data = dict[str, Any]
-
-VALID_ROLES = ("developer", "reviewer", "tester", "architect", "general")
 
 
 def _now() -> str:
@@ -28,6 +32,7 @@ def _db_path(data: Path) -> Path:
 
 def ensure_tables(db: sqlite3.Connection) -> None:
     ensure_agent_tables(db)
+    ensure_role_tables(db)
     db.execute(
         """
         CREATE TABLE IF NOT EXISTS groups (
@@ -69,8 +74,8 @@ def _validate_members(db: sqlite3.Connection, raw_members: object) -> list[Data]
         if display_name.lower() in seen_names:
             raise ValueError(f"成员显示名重复：{display_name}")
         seen_names.add(display_name.lower())
-        role = str(item.get("role", "")).strip()
-        if role not in VALID_ROLES:
+        role = canonical_role_id(str(item.get("role", "")))
+        if not role or not role_exists(db, role):
             raise ValueError(f"成员「{display_name}」缺少有效角色")
         agent_id = str(item.get("agentId", "")).strip()
         if not agent_id:
@@ -114,22 +119,60 @@ def _load_group(db: sqlite3.Connection, group_id: str) -> Data:
         """,
         (group_id,),
     ).fetchall()
-    members = [
-        {
-            "id": r[0],
-            "displayName": r[1],
-            "role": r[2],
-            "agentId": r[3],
-            "sortOrder": r[4],
-            "createdAt": r[5],
-            "agentName": r[6] or "未找到连接",
-            "agentKind": r[7] or "",
-            "agentModel": r[8] or "",
-            "agentStatus": r[9] or "unavailable",
-            "agentDetail": r[10] or "",
-        }
-        for r in members_rows
-    ]
+    builtin_map = {b["id"]: b for b in BUILTIN_ROLES}
+    role_configs = {
+        rc[0]: rc[1]
+        for rc in db.execute("SELECT role_id, prompt_mode FROM role_configs").fetchall()
+    }
+    custom_map = {
+        cr[0]: (cr[1], cr[2], bool(cr[3]))
+        for cr in db.execute(
+            "SELECT id, name, access_mode, structured_verdict FROM custom_roles"
+        ).fetchall()
+    }
+    members: list[Data] = []
+    for r in members_rows:
+        cid = canonical_role_id(r[2])
+        if cid in builtin_map:
+            b = builtin_map[cid]
+            role_name = b["name"]
+            role_source = "builtin"
+            role_access = b["accessMode"]
+            role_prompt_mode = role_configs.get(cid, "default")
+            structured_verdict = bool(b["structuredVerdict"])
+        elif cid in custom_map:
+            cname, caccess, cverdict = custom_map[cid]
+            role_name = cname
+            role_source = "custom"
+            role_access = caccess
+            role_prompt_mode = "override"
+            structured_verdict = cverdict
+        else:
+            role_name = r[2]
+            role_source = "builtin"
+            role_access = "read_only"
+            role_prompt_mode = "default"
+            structured_verdict = False
+        members.append(
+            {
+                "id": r[0],
+                "displayName": r[1],
+                "role": cid,
+                "roleName": role_name,
+                "roleSource": role_source,
+                "roleAccessMode": role_access,
+                "rolePromptMode": role_prompt_mode,
+                "structuredVerdict": structured_verdict,
+                "agentId": r[3],
+                "sortOrder": r[4],
+                "createdAt": r[5],
+                "agentName": r[6] or "未找到连接",
+                "agentKind": r[7] or "",
+                "agentModel": r[8] or "",
+                "agentStatus": r[9] or "unavailable",
+                "agentDetail": r[10] or "",
+            }
+        )
     return {
         "id": row[0],
         "name": row[1],

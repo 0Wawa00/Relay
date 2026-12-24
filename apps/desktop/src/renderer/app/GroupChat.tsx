@@ -207,7 +207,9 @@ export function GroupChat({
               onClick={() => insertMention(m.displayName)}
             >
               <b>@{m.displayName}</b>
-              <span className="pill">{roleLabels[m.role]}</span>
+              <span className="pill">
+                {m.roleName || roleLabels[m.role] || m.role}
+              </span>
               <AgentStatusBadge status={m.agentStatus} />
             </button>
           ))}

@@ -19,7 +19,7 @@ from .workspace import text
 
 Data = dict[str, Any]
 
-VALID_KINDS = ("codex_cli", "claude_cli", "openai_compat")
+VALID_KINDS = ("codex_cli", "antigravity_cli", "openai_compat")
 VALID_STATUSES = ("available", "needs_login", "unavailable", "unverified", "error")
 
 
@@ -78,7 +78,7 @@ def resolve_cli(kind: str, configured: str = "") -> str | None:
         found = shutil.which(candidate, path=_search_path())
         if found:
             return found
-    binary = "codex" if kind == "codex_cli" else "claude"
+    binary = "codex" if kind == "codex_cli" else "agy"
     return shutil.which(binary, path=_search_path())
 
 
@@ -121,21 +121,12 @@ def _probe_codex(binary: str) -> tuple[str, str]:
     return "needs_login", f"{version_line} · {detail_line or '请先执行 codex login'}"
 
 
-def _probe_claude(binary: str) -> tuple[str, str]:
+def _probe_antigravity(binary: str) -> tuple[str, str]:
     code, ver = _run_probe([binary, "--version"])
-    version_line = ver.splitlines()[0].strip() if ver else "claude"
+    version_line = ver.splitlines()[0].strip() if ver else "agy"
     if code != 0:
         return "unavailable", f"无法运行 {binary}：{version_line}"
-    auth_code, auth_out = _run_probe([binary, "auth", "status"])
-    if auth_code == 0:
-        try:
-            payload = json.loads(auth_out)
-            if isinstance(payload, dict) and payload.get("loggedIn") is True:
-                return "available", f"{version_line} · 已登录"
-        except json.JSONDecodeError:
-            if "true" in auth_out.lower() and "loggedin" in auth_out.lower():
-                return "available", f"{version_line} · 已登录"
-    return "needs_login", f"{version_line} · 未登录（可执行 claude auth login）"
+    return "available", f"{version_line} · 已检测到 agy CLI"
 
 
 def detect_local_agents() -> list[Data]:
@@ -157,20 +148,23 @@ def detect_local_agents() -> list[Data]:
         }
     )
 
-    claude = resolve_cli("claude_cli")
-    if claude:
-        status, detail = _probe_claude(claude)
+    agy = resolve_cli("antigravity_cli")
+    if agy:
+        status, detail = _probe_antigravity(agy)
     else:
-        status, detail = "unavailable", "未在本机 PATH 中找到 claude CLI"
+        status, detail = (
+            "unavailable",
+            "未在本机 PATH 中找到 Antigravity CLI（agy），请安装并登录 agy 或手动填写路径",
+        )
     results.append(
         {
-            "kind": "claude_cli",
-            "name": "Claude Code CLI",
-            "endpoint": claude or "claude",
+            "kind": "antigravity_cli",
+            "name": "Antigravity CLI",
+            "endpoint": agy or "agy",
             "model": "",
             "status": status,
             "detail": detail,
-            "found": bool(claude),
+            "found": bool(agy),
         }
     )
     return results
@@ -182,7 +176,7 @@ def _normalize_endpoint(kind: str, raw: str) -> str:
         if not value.startswith(("http://", "https://")):
             raise ValueError("API 地址必须以 http:// 或 https:// 开头")
         return value.rstrip("/")
-    return value or ("codex" if kind == "codex_cli" else "claude")
+    return value or ("codex" if kind == "codex_cli" else "agy")
 
 
 def _row_to_agent(row: tuple[Any, ...]) -> Data:
@@ -232,11 +226,11 @@ def save_agent(data: Path, params: Data) -> Data:
             status, detail = _probe_codex(binary)
         else:
             status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
-    elif kind == "claude_cli":
+    elif kind == "antigravity_cli":
         binary = resolve_cli(kind, endpoint)
         if binary:
             endpoint = binary
-            status, detail = _probe_claude(binary)
+            status, detail = _probe_antigravity(binary)
         else:
             status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
     else:
@@ -369,12 +363,12 @@ def test_agent(data: Path, params: Data) -> Data:
             status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
         else:
             status, detail = _probe_codex(binary)
-    elif kind == "claude_cli":
+    elif kind == "antigravity_cli":
         binary = resolve_cli(kind, endpoint)
         if not binary:
             status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
         else:
-            status, detail = _probe_claude(binary)
+            status, detail = _probe_antigravity(binary)
     else:
         status, detail = _test_openai_compat(endpoint, agent["model"], transient_secret)
 

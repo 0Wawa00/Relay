@@ -34,6 +34,7 @@ import { CapabilityPanel } from "./Capabilities";
 import { AgentsPanel } from "./AgentsPanel";
 import { GroupChat } from "./GroupChat";
 import { GroupEditor } from "./GroupModal";
+import { RolesPanel } from "./RolesPanel";
 import {
   handoff,
   states,
@@ -43,6 +44,9 @@ import {
   type Draft,
   type Group,
   type GroupMemberDraft,
+  type PromptMode,
+  type RoleAccessMode,
+  type RoleSpec,
   type Row,
   type Task,
 } from "./model";
@@ -107,6 +111,7 @@ export function App() {
   const [task, setTask] = useState<Task>();
   const [agents, setAgents] = useState<AgentConnection[]>([]);
   const [detected, setDetected] = useState<DetectedAgent[]>([]);
+  const [roles, setRoles] = useState<RoleSpec[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [activeGroup, setActiveGroup] = useState<Group>();
   const [busy, setBusy] = useState(false);
@@ -139,6 +144,11 @@ export function App() {
     const result = await window.relay.listAgents();
     setAgents(result.agents);
     return result.agents;
+  };
+  const loadRoles = async () => {
+    const result = await window.relay.listRoles();
+    setRoles(result.roles);
+    return result.roles;
   };
   const loadGroups = async () => {
     const result = await window.relay.listGroups();
@@ -179,6 +189,7 @@ export function App() {
     void attempt(async () => {
       connect((await window.relay.status()).python);
       await loadAgents();
+      await loadRoles();
       const loadedGroups = await loadGroups();
       const first = (await load())[0];
       if (first) pick(await window.relay.get(first.id, -1));
@@ -360,6 +371,17 @@ export function App() {
           <Zap size={17} />
           Agent 连接
           <em>{agents.filter((a) => a.status === "available").length}</em>
+        </button>
+        <button
+          className="settings"
+          onClick={() => {
+            open("roles");
+            slide("");
+          }}
+        >
+          <ShieldCheck size={17} />
+          角色与提示词
+          <em>{roles.length}</em>
         </button>
         <button className="settings" onClick={() => launch("about")}>
           <Settings2 size={17} />
@@ -815,6 +837,7 @@ export function App() {
             {
               about: "关于本地工作区",
               agents: "Agent 连接与检测",
+              roles: "角色与系统提示词",
               "group-create": "创建协作群聊",
               "group-edit": "编辑群聊与成员",
               "group-remove": "删除协作群聊",
@@ -875,13 +898,60 @@ export function App() {
                 })
               }
             />
+          ) : modal === "roles" ? (
+            <RolesPanel
+              roles={roles}
+              busy={busy}
+              onConfigure={(params: {
+                id: string;
+                promptMode: PromptMode;
+                promptText: string;
+              }) =>
+                attempt(async () => {
+                  await window.relay.configureRole(params);
+                  await loadRoles();
+                  await loadGroups();
+                  notify("角色提示词配置已保存");
+                })
+              }
+              onReset={(id) =>
+                attempt(async () => {
+                  await window.relay.resetRole(id);
+                  await loadRoles();
+                  await loadGroups();
+                  notify("已恢复默认系统提示词");
+                })
+              }
+              onCreateCustom={(params: {
+                name: string;
+                description: string;
+                accessMode: RoleAccessMode;
+                promptText: string;
+                structuredVerdict: boolean;
+              }) =>
+                attempt(async () => {
+                  await window.relay.createCustomRole(params);
+                  await loadRoles();
+                  notify("已创建自定义角色");
+                })
+              }
+              onRemoveCustom={(id) =>
+                attempt(async () => {
+                  await window.relay.removeCustomRole(id);
+                  await loadRoles();
+                  notify("已删除自定义角色");
+                })
+              }
+            />
           ) : modal === "group-create" || modal === "group-edit" ? (
             <GroupEditor
               initial={modal === "group-edit" ? activeGroup : undefined}
               agents={agents}
+              roles={roles}
               busy={busy}
               onPickWorkspace={() => window.relay.pickWorkspace()}
               onManageAgents={() => open("agents")}
+              onManageRoles={() => open("roles")}
               onCancel={() => open("")}
               onSubmit={(params: {
                 name: string;

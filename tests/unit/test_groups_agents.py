@@ -18,7 +18,8 @@ from relayd.groups import group_dispatch
 def test_detect_local_agents_shape() -> None:
     detected = detect_local_agents()
     kinds = {item["kind"] for item in detected}
-    assert {"codex_cli", "claude_cli"} <= kinds
+    assert {"codex_cli", "antigravity_cli"} <= kinds
+    assert "claude_cli" not in kinds
     for item in detected:
         assert item["status"] in (
             "available",
@@ -189,7 +190,8 @@ def test_group_creation_with_inline_members_and_isolation(tmp_path: Path) -> Non
     assert g1["workspacePath"] == str(proj.resolve())
     assert len(g1["members"]) == 2
     assert g1["members"][0]["role"] == "developer"
-    assert g1["members"][1]["role"] == "reviewer"
+    assert g1["members"][1]["role"] == "code_reviewer"
+    assert g1["members"][1]["roleName"] == "代码评审者"
 
     g2 = group_dispatch(
         data,

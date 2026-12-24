@@ -12,6 +12,7 @@ if __name__ == "__main__":
 from relayd.agents import agent_dispatch
 from relayd.chat import chat_dispatch
 from relayd.groups import group_dispatch
+from relayd.roles import role_dispatch
 from relayd.workspace import workspace
 
 
@@ -20,6 +21,8 @@ def dispatch(data: Path, method: str, params: dict[str, Any]) -> dict[str, Any]:
         return {"python": sys.version.split()[0], "mode": "local"}
     if method.startswith("agent."):
         return agent_dispatch(data, method, params)
+    if method.startswith("role."):
+        return role_dispatch(data, method, params)
     if method.startswith("group."):
         return group_dispatch(data, method, params)
     if method.startswith("chat."):
