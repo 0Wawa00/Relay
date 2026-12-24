@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from .agents import cli_env, resolve_cli
-from .groups import get_group
+from .groups import get_group, update_member_session
+from .native_antigravity import run_antigravity_desktop_turn, set_cancel_marker
 from .native_codex import resolve_codex_socket, run_codex_desktop_turn
 from .roles import build_execution_prompt, resolve_prompt, resolve_role
 from .workspace import text
@@ -28,6 +29,7 @@ Data = dict[str, Any]
 
 _LOCK = threading.Lock()
 _ACTIVE_PROCS: dict[str, subprocess.Popen[str]] = {}
+_ACTIVE_AG_SESSIONS: dict[str, tuple[str, str]] = {}
 _CANCELLED_RUNS: set[str] = set()
 _PAUSED_RUNS: set[str] = set()
 
@@ -604,11 +606,32 @@ def _execute_member(
         )
         return ok, reply, err
     if kind == "antigravity_desktop":
-        return (
-            False,
-            "",
-            "Antigravity 原生应用尚未从项目内 Sidecar 注入会话地址（ANTIGRAVITY_LS_ADDRESS）。请使用 Antigravity CLI 或 Codex 原生应用/CLI。",
-        )
+        session_id = str(member.get("sessionId", "")).strip()
+        full_prompt = f"{system_prompt}\n\n{prompt}"
+
+        def _on_created(new_sid: str) -> None:
+            with _LOCK:
+                _ACTIVE_AG_SESSIONS[run_id] = (new_sid, full_prompt)
+            update_member_session(data, str(member["id"]), new_sid)
+
+        if session_id:
+            with _LOCK:
+                _ACTIVE_AG_SESSIONS[run_id] = (session_id, full_prompt)
+        try:
+            ok, reply, err, _sid = run_antigravity_desktop_turn(
+                data_dir=data,
+                run_id=run_id,
+                conversation_id=session_id,
+                workspace_path=workspace_path,
+                title=f"Relay · {member.get('displayName', '成员')}",
+                prompt=full_prompt,
+                is_cancelled=lambda: _is_cancelled(run_id),
+                on_conversation_created=_on_created,
+            )
+            return ok, reply, err
+        finally:
+            with _LOCK:
+                _ACTIVE_AG_SESSIONS.pop(run_id, None)
     if kind == "codex_cli":
         binary = resolve_cli(kind, agent["endpoint"])
         if not binary:
@@ -1217,8 +1240,18 @@ def stop_run(data: Path, params: Data) -> Data:
     with _LOCK:
         _CANCELLED_RUNS.add(run_id)
         proc = _ACTIVE_PROCS.get(run_id)
+        ag_ctx = _ACTIVE_AG_SESSIONS.get(run_id)
     if proc is not None:
         _kill_proc(proc)
+    if ag_ctx is not None:
+        ag_sid, ag_prompt = ag_ctx
+        set_cancel_marker(
+            data,
+            conversation_id=ag_sid,
+            run_id=run_id,
+            reason="Relay 已终止本轮任务",
+            prompt_text=ag_prompt,
+        )
     _update_run(
         data,
         run_id,

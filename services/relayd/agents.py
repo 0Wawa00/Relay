@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .native_antigravity import bind_conversation, inspect_antigravity_desktop
 from .native_codex import inspect_codex_desktop, start_codex_daemon
 from .workspace import text
 
@@ -292,18 +293,20 @@ def detect_local_agents() -> list[Data]:
         }
     )
 
-    ag_desk_status, ag_desk_detail, ag_desk_path = _probe_antigravity_desktop()
+    ag_info = inspect_antigravity_desktop()
     results.append(
         {
             "kind": "antigravity_desktop",
             "mode": "native",
             "name": "Antigravity 原生应用",
-            "endpoint": ag_desk_path,
+            "endpoint": ag_info["endpoint"],
             "model": "",
-            "status": ag_desk_status,
-            "detail": ag_desk_detail,
-            "found": ag_desk_status != "unavailable",
+            "status": ag_info["status"],
+            "detail": ag_info["detail"],
+            "found": bool(ag_info["diagnostics"].get("appInstalled"))
+            or ag_info["status"] == "available",
             "iconDataUrl": _icon_for_kind("antigravity_desktop"),
+            "diagnostics": ag_info["diagnostics"],
         }
     )
 
@@ -594,4 +597,11 @@ def agent_dispatch(data: Path, method: str, params: Data) -> Data:
         return {"agent": test_agent(data, params)}
     if method == "agent.startCodexDaemon":
         return {"probe": start_codex_daemon()}
+    if method == "agent.bindAntigravitySession":
+        return {
+            "binding": bind_conversation(
+                str(params.get("conversationId", "")),
+                str(params.get("workspacePath", "")),
+            )
+        }
     raise ValueError("不支持的 Agent 操作")

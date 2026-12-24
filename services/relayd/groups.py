@@ -72,6 +72,10 @@ def ensure_tables(db: sqlite3.Connection) -> None:
         db.execute(
             "ALTER TABLE group_members ADD COLUMN prompt_text TEXT NOT NULL DEFAULT ''"
         )
+    if "session_id" not in existing_cols:
+        db.execute(
+            "ALTER TABLE group_members ADD COLUMN session_id TEXT NOT NULL DEFAULT ''"
+        )
 
 
 def _validate_members(db: sqlite3.Connection, raw_members: object) -> list[Data]:
@@ -123,6 +127,7 @@ def _validate_members(db: sqlite3.Connection, raw_members: object) -> list[Data]
                 "agentId": agent_id,
                 "promptMode": prompt_mode,
                 "promptText": prompt_text,
+                "sessionId": str(item.get("sessionId", "")).strip(),
                 "sortOrder": idx,
             }
         )
@@ -143,7 +148,7 @@ def _load_group(db: sqlite3.Connection, group_id: str) -> Data:
         """
         SELECT m.id, m.display_name, m.role, m.agent_id, m.sort_order, m.created_at,
                a.name, a.kind, a.model, a.status, a.detail,
-               m.prompt_mode, m.prompt_text
+               m.prompt_mode, m.prompt_text, m.session_id
         FROM group_members m
         LEFT JOIN agent_connections a ON a.id = m.agent_id
         WHERE m.group_id=?
@@ -196,6 +201,7 @@ def _load_group(db: sqlite3.Connection, group_id: str) -> Data:
                 "rolePromptMode": role_prompt_mode,
                 "promptMode": r[11] or "",
                 "promptText": r[12] or "",
+                "sessionId": r[13] or "",
                 "structuredVerdict": structured_verdict,
                 "agentId": r[3],
                 "sortOrder": r[4],
@@ -266,8 +272,8 @@ def create_group(data: Path, params: Data) -> Data:
             db.execute(
                 """
                 INSERT INTO group_members
-                (id, group_id, display_name, role, agent_id, prompt_mode, prompt_text, sort_order, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, group_id, display_name, role, agent_id, prompt_mode, prompt_text, session_id, sort_order, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     member["id"],
@@ -277,6 +283,7 @@ def create_group(data: Path, params: Data) -> Data:
                     member["agentId"],
                     member["promptMode"],
                     member["promptText"],
+                    member["sessionId"],
                     member["sortOrder"],
                     now,
                 ),
@@ -323,8 +330,8 @@ def update_group(data: Path, params: Data) -> Data:
             db.execute(
                 """
                 INSERT INTO group_members
-                (id, group_id, display_name, role, agent_id, prompt_mode, prompt_text, sort_order, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (id, group_id, display_name, role, agent_id, prompt_mode, prompt_text, session_id, sort_order, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     member["id"],
@@ -334,6 +341,7 @@ def update_group(data: Path, params: Data) -> Data:
                     member["agentId"],
                     member["promptMode"],
                     member["promptText"],
+                    member["sessionId"],
                     member["sortOrder"],
                     now,
                 ),
@@ -358,6 +366,15 @@ def remove_group(data: Path, params: Data) -> Data:
         if cur.rowcount == 0:
             raise ValueError("找不到该群聊")
     return {"removed": True, "id": group_id}
+
+
+def update_member_session(data: Path, member_id: str, session_id: str) -> None:
+    with closing(sqlite3.connect(_db_path(data))) as db, db:
+        ensure_tables(db)
+        db.execute(
+            "UPDATE group_members SET session_id=? WHERE id=?",
+            (session_id.strip(), member_id),
+        )
 
 
 def group_dispatch(data: Path, method: str, params: Data) -> Data:

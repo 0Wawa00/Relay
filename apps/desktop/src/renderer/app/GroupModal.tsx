@@ -64,6 +64,7 @@ export function GroupEditor({
           agentId: m.agentId,
           promptMode: m.promptMode || "",
           promptText: m.promptText || "",
+          sessionId: m.sessionId || "",
         }))
       : [
           {
@@ -362,6 +363,20 @@ export function GroupEditor({
                         updateMember(idx, { promptText: e.target.value })
                       }
                     />
+                  )}
+                  {agents.find((a) => a.id === m.agentId)?.kind ===
+                    "antigravity_desktop" && (
+                    <label>
+                      Antigravity 会话 ID（可选，留空则新建）
+                      <input
+                        aria-label={`成员 ${idx + 1} 会话 ID`}
+                        value={m.sessionId || ""}
+                        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                        onChange={(e) =>
+                          updateMember(idx, { sessionId: e.target.value })
+                        }
+                      />
+                    </label>
                   )}
                 </div>
               )}
