@@ -25,6 +25,11 @@ const allowed = new Set([
   "group.create",
   "group.update",
   "group.remove",
+  "chat.state",
+  "chat.send",
+  "chat.stop",
+  "chat.pause",
+  "chat.accept",
 ]);
 
 function secretsPath() {
@@ -230,6 +235,22 @@ function connect() {
     }
     if (method === "agent.detect") {
       return callBackend(method, params, 25000);
+    }
+    if (method === "chat.send") {
+      const raw =
+        params && typeof params === "object"
+          ? { ...(params as Record<string, unknown>) }
+          : {};
+      const secretsMap = readSecrets();
+      const decrypted: Record<string, string> = {};
+      for (const id of Object.keys(secretsMap)) {
+        const val = loadSecret(id);
+        if (val) decrypted[id] = val;
+      }
+      if (Object.keys(decrypted).length > 0) {
+        raw._secrets = decrypted;
+      }
+      return callBackend(method, raw, 20000);
     }
     return callBackend(method, params, 15000);
   });
