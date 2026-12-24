@@ -119,11 +119,12 @@ export function GroupChat({
     }
   };
 
-  const control = async (action: "stop" | "pause" | "accept") => {
+  const control = async (action: "stop" | "pause" | "resume" | "accept") => {
     if (!activeRun) return;
     try {
       if (action === "stop") await window.relay.chatStop(activeRun.id);
       else if (action === "pause") await window.relay.chatPause(activeRun.id);
+      else if (action === "resume") await window.relay.chatResume(activeRun.id);
       else await window.relay.chatAccept(activeRun.id);
       await refresh();
     } catch (e) {
@@ -164,6 +165,23 @@ export function GroupChat({
                 <button onClick={() => void control("pause")}>
                   <Pause size={13} />
                   暂停交接
+                </button>
+                <button
+                  className="danger"
+                  onClick={() => void control("stop")}
+                >
+                  <Square size={12} />
+                  终止接管
+                </button>
+              </>
+            )}
+            {activeRun?.state === "paused" && (
+              <>
+                <button
+                  className="primary"
+                  onClick={() => void control("resume")}
+                >
+                  恢复交接
                 </button>
                 <button
                   className="danger"

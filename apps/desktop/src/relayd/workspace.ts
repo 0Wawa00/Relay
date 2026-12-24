@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { nowIso, validText, withTx, type Data } from "./db.js";
@@ -86,6 +87,41 @@ export function inspectCopy(name: string, source: string): Finding[] {
         blocking: true,
         code: "invalid_json",
       });
+    }
+  } else if (name.toLowerCase().endsWith(".py")) {
+    const check = spawnSync(
+      "python3",
+      [
+        "-c",
+        "import ast,json,sys\ntry:\n ast.parse(sys.stdin.read())\nexcept SyntaxError as e:\n print(json.dumps({'line':e.lineno or 1,'msg':e.msg}))\n sys.exit(1)",
+      ],
+      {
+        input: source,
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "pipe"],
+        timeout: 5000,
+      },
+    );
+    if (check.status === 1 && check.stdout.trim()) {
+      try {
+        const parsed = JSON.parse(check.stdout.trim()) as {
+          line?: number;
+          msg?: string;
+        };
+        findings.push({
+          line: Number(parsed.line ?? 1),
+          message: `Python 语法错误：${parsed.msg ?? "invalid syntax"}`,
+          blocking: true,
+          code: "invalid_python",
+        });
+      } catch {
+        findings.push({
+          line: 1,
+          message: "Python 语法错误",
+          blocking: true,
+          code: "invalid_python",
+        });
+      }
     }
   }
   return findings;

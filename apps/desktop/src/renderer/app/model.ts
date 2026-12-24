@@ -237,7 +237,7 @@ export type Group = {
 declare global {
   interface Window {
     relay: {
-      status(): Promise<{ python: string }>;
+      status(): Promise<{ runtime?: string; python?: string; mode?: string; transport?: string }>;
       remove(id: string, revision: number): Promise<void>;
       list(): Promise<{ tasks: Row[] }>;
       get(id: string, index: number): Promise<Task>;
@@ -332,6 +332,7 @@ declare global {
       }>;
       chatStop(runId: string): Promise<{ run: GroupRun }>;
       chatPause(runId: string): Promise<{ run: GroupRun }>;
+      chatResume(runId: string): Promise<{ run: GroupRun }>;
       chatAccept(runId: string): Promise<{ run: GroupRun }>;
     };
   }

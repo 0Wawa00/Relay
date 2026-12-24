@@ -112,7 +112,7 @@ function Modal({
   );
 }
 export function App() {
-  const [python, connect] = useState("");
+  const [runtime, connect] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [task, setTask] = useState<Task>();
   const [agents, setAgents] = useState<AgentConnection[]>([]);
@@ -193,7 +193,8 @@ export function App() {
     attempt(async () => pick(await window.relay.get(id, i), i));
   useEffect(() => {
     void attempt(async () => {
-      connect((await window.relay.status()).python);
+      const st = await window.relay.status();
+      connect(st.runtime || (st.python ? `python-${st.python}` : ""));
       await loadAgents();
       await loadRoles();
       const loadedGroups = await loadGroups();
@@ -398,8 +399,8 @@ export function App() {
           <div>
             <b>本地用户</b>
             <small>
-              <i className={python ? "light" : ""} />
-              {python ? "本机已连接" : "后台未连接"}
+              <i className={runtime ? "light" : ""} />
+              {runtime ? "本机已连接" : "后台未连接"}
             </small>
           </div>
         </div>
@@ -1028,7 +1029,7 @@ export function App() {
           ) : modal === "about" ? (
             <>
               <p>Relay · 桌面版 0.1.0</p>
-              <p>Python {python} · SQLite · 支持真实 Agent 与本地工作区</p>
+              <p>Node.js {runtime.replace(/^node-/, "")} · SQLite · Unix Socket · 支持真实 Agent 与本地工作区</p>
               <p>
                 支持检测本机 Codex / Antigravity 与 OpenAI 兼容 API（密钥经系统安全存储加密保存）。关闭窗口会隐藏工作台，⌘Q 退出。
               </p>
