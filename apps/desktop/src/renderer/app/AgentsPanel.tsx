@@ -1,0 +1,263 @@
+import { useState } from "react";
+import {
+  CheckCircle2,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import {
+  agentKindLabels,
+  agentStatusLabels,
+  type AgentConnection,
+  type AgentKind,
+  type DetectedAgent,
+} from "./model";
+
+export function AgentStatusBadge({
+  status,
+}: {
+  status: AgentConnection["status"];
+}) {
+  return (
+    <span className={"agent-status " + status}>
+      {status === "available" ? (
+        <CheckCircle2 size={12} />
+      ) : status === "needs_login" || status === "unverified" ? (
+        <ShieldAlert size={12} />
+      ) : (
+        <XCircle size={12} />
+      )}
+      {agentStatusLabels[status] || status}
+    </span>
+  );
+}
+
+export function AgentsPanel({
+  agents,
+  detected,
+  busy,
+  onDetect,
+  onSave,
+  onTest,
+  onRemove,
+}: {
+  agents: AgentConnection[];
+  detected: DetectedAgent[];
+  busy: boolean;
+  onDetect: () => Promise<void>;
+  onSave: (params: {
+    name: string;
+    kind: AgentKind;
+    endpoint: string;
+    model?: string;
+    apiKey?: string;
+  }) => Promise<void>;
+  onTest: (id: string) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
+}) {
+  const [kind, setKind] = useState<AgentKind>("openai_compat");
+  const [name, setName] = useState("");
+  const [endpoint, setEndpoint] = useState("https://api.openai.com/v1");
+  const [model, setModel] = useState("gpt-4.1-mini");
+  const [apiKey, setApiKey] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  const submit = async () => {
+    await onSave({
+      name:
+        name.trim() ||
+        (kind === "openai_compat"
+          ? `${model.trim() || "API"}`
+          : agentKindLabels[kind]),
+      kind,
+      endpoint: endpoint.trim(),
+      model: kind === "openai_compat" ? model.trim() : "",
+      apiKey: kind === "openai_compat" ? apiKey.trim() : undefined,
+    });
+    setName("");
+    setApiKey("");
+    setAdding(false);
+  };
+
+  return (
+    <div className="agents-panel">
+      <div className="row">
+        <small>
+          已配置 {agents.length} 个连接 · API Key 使用系统安全存储，不写入 SQLite
+        </small>
+        <div className="actions">
+          <button disabled={busy} onClick={() => void onDetect()}>
+            <RefreshCw size={14} />
+            检测本机 Agent
+          </button>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => setAdding(!adding)}
+          >
+            <Plus size={14} />
+            添加 API / CLI
+          </button>
+        </div>
+      </div>
+
+      {detected.length > 0 && (
+        <div className="detected-list">
+          <small>本机检测结果</small>
+          {detected.map((item) => {
+            const exists = agents.some((a) => a.kind === item.kind);
+            return (
+              <div className="agent-card" key={item.kind}>
+                <div>
+                  <div className="row">
+                    <b>{item.name}</b>
+                    <AgentStatusBadge status={item.status} />
+                  </div>
+                  <small>{item.detail}</small>
+                </div>
+                <button
+                  disabled={busy || !item.found || exists}
+                  onClick={() =>
+                    void onSave({
+                      name: item.name,
+                      kind: item.kind,
+                      endpoint: item.endpoint,
+                    })
+                  }
+                >
+                  {exists ? "已添加" : item.found ? "一键接入" : "未安装"}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {adding && (
+        <div className="agent-form">
+          <label>
+            连接类型
+            <select
+              aria-label="连接类型"
+              value={kind}
+              onChange={(e) => {
+                const next = e.target.value as AgentKind;
+                setKind(next);
+                if (next === "codex_cli") setEndpoint("codex");
+                else if (next === "claude_cli") setEndpoint("claude");
+                else setEndpoint("https://api.openai.com/v1");
+              }}
+            >
+              <option value="openai_compat">OpenAI 兼容 API</option>
+              <option value="codex_cli">Codex CLI</option>
+              <option value="claude_cli">Claude Code CLI</option>
+            </select>
+          </label>
+          <label>
+            显示名称
+            <input
+              aria-label="连接名称"
+              value={name}
+              placeholder="例如：本机 Codex / 公司 DeepSeek API"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label>
+            {kind === "openai_compat" ? "Base URL" : "CLI 路径或命令"}
+            <input
+              aria-label="连接地址"
+              value={endpoint}
+              placeholder={
+                kind === "openai_compat"
+                  ? "https://api.openai.com/v1"
+                  : kind === "codex_cli"
+                    ? "codex"
+                    : "claude"
+              }
+              onChange={(e) => setEndpoint(e.target.value)}
+            />
+          </label>
+          {kind === "openai_compat" && (
+            <>
+              <label>
+                模型名
+                <input
+                  aria-label="模型名称"
+                  value={model}
+                  placeholder="gpt-4.1-mini"
+                  onChange={(e) => setModel(e.target.value)}
+                />
+              </label>
+              <label>
+                API Key（可选，留空不修改）
+                <input
+                  aria-label="API Key"
+                  type="password"
+                  value={apiKey}
+                  placeholder="sk-..."
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          <div className="actions">
+            <button onClick={() => setAdding(false)}>取消</button>
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                !endpoint.trim() ||
+                (kind === "openai_compat" && !model.trim())
+              }
+              onClick={() => void submit()}
+            >
+              保存连接
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="agent-list">
+        {agents.length === 0 ? (
+          <small className="empty-hint">
+            尚未配置 Agent 连接。点击「检测本机 Agent」可快速接入已登录的 Codex
+            或 Claude CLI，也可添加 OpenAI 兼容 API。
+          </small>
+        ) : (
+          agents.map((agent) => (
+            <div className="agent-card" key={agent.id}>
+              <div>
+                <div className="row">
+                  <b>{agent.name}</b>
+                  <span className="pill">{agentKindLabels[agent.kind]}</span>
+                  <AgentStatusBadge status={agent.status} />
+                </div>
+                <small>
+                  {agent.endpoint}
+                  {agent.model ? ` · ${agent.model}` : ""}
+                  {agent.hasSecret ? " · 已存密钥" : ""}
+                </small>
+                <small>{agent.detail}</small>
+              </div>
+              <div className="actions">
+                <button disabled={busy} onClick={() => void onTest(agent.id)}>
+                  测试连接
+                </button>
+                <button
+                  className="danger"
+                  aria-label={`移除 ${agent.name}`}
+                  disabled={busy}
+                  onClick={() => void onRemove(agent.id)}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

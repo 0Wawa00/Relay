@@ -24,13 +24,30 @@ import {
   Settings2,
   ShieldCheck,
   Square,
+  Trash2,
   Undo2,
+  Users,
   X,
   Zap,
 } from "lucide-react";
 import { Composer } from "./Composer";
 import { CapabilityPanel } from "./Capabilities";
-import { handoff, states, type Draft, type Task, type Row } from "./model";
+import { AgentsPanel, AgentStatusBadge } from "./AgentsPanel";
+import { GroupEditor } from "./GroupModal";
+import {
+  agentKindLabels,
+  handoff,
+  roleLabels,
+  states,
+  type AgentConnection,
+  type AgentKind,
+  type DetectedAgent,
+  type Draft,
+  type Group,
+  type GroupMemberDraft,
+  type Row,
+  type Task,
+} from "./model";
 
 const actors: Record<string, string> = {
   user: "你",
@@ -90,6 +107,10 @@ export function App() {
   const [python, connect] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [task, setTask] = useState<Task>();
+  const [agents, setAgents] = useState<AgentConnection[]>([]);
+  const [detected, setDetected] = useState<DetectedAgent[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [activeGroup, setActiveGroup] = useState<Group>();
   const [busy, setBusy] = useState(false);
   const [toast, notify] = useState("");
   const [query, search] = useState("");
@@ -116,6 +137,16 @@ export function App() {
     setRows(result.tasks);
     return result.tasks;
   };
+  const loadAgents = async () => {
+    const result = await window.relay.listAgents();
+    setAgents(result.agents);
+    return result.agents;
+  };
+  const loadGroups = async () => {
+    const result = await window.relay.listGroups();
+    setGroups(result.groups);
+    return result.groups;
+  };
   async function attempt(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -132,8 +163,15 @@ export function App() {
       write("");
       show(0);
     }
+    setActiveGroup(undefined);
     setTask(value);
     index(position);
+    slide("");
+    open("");
+  }
+  function pickGroup(group?: Group) {
+    setTask(undefined);
+    setActiveGroup(group);
     slide("");
     open("");
   }
@@ -142,8 +180,11 @@ export function App() {
   useEffect(() => {
     void attempt(async () => {
       connect((await window.relay.status()).python);
+      await loadAgents();
+      const loadedGroups = await loadGroups();
       const first = (await load())[0];
       if (first) pick(await window.relay.get(first.id, -1));
+      else if (loadedGroups[0]) setActiveGroup(loadedGroups[0]);
       loaded(true);
     });
     const key = (e: KeyboardEvent) => {
@@ -266,6 +307,32 @@ export function App() {
           <Inbox size={17} />
           待我处理<em>{pending.length}</em>
         </button>
+        <div className="section row">
+          <span>协作群聊</span>
+          <button
+            className="link mini"
+            disabled={busy}
+            onClick={() => open("group-create")}
+          >
+            <Plus size={13} />
+            新建群聊
+          </button>
+        </div>
+        <div className="items">
+          {groups.map((g) => (
+            <button
+              key={g.id}
+              disabled={busy}
+              className={activeGroup?.id === g.id ? "selected" : ""}
+              onClick={() => pickGroup(g)}
+            >
+              <Users size={15} />
+              <span>{g.name}</span>
+              <em>{g.members.length}</em>
+            </button>
+          ))}
+          {!groups.length && <small>尚未创建群聊</small>}
+        </div>
         <div className="section">{inbox ? "待我处理" : "最近任务"}</div>
         <div className="items scroll">
           {list.map((t) => (
@@ -285,6 +352,17 @@ export function App() {
             </small>
           )}
         </div>
+        <button
+          className="settings"
+          onClick={() => {
+            open("agents");
+            slide("");
+          }}
+        >
+          <Zap size={17} />
+          Agent 连接
+          <em>{agents.filter((a) => a.status === "available").length}</em>
+        </button>
         <button className="settings" onClick={() => launch("about")}>
           <Settings2 size={17} />
           设置与说明
@@ -310,10 +388,16 @@ export function App() {
             <Menu size={17} />
           </button>
           <div className="crumb">
-            <FolderOpen size={16} />
-            本地工作区
+            {activeGroup ? <Users size={16} /> : <FolderOpen size={16} />}
+            {activeGroup ? "协作群聊" : "本地工作区"}
             <ChevronRight size={13} />
-            <b>{task ? "T-" + task.id.slice(0, 6) : "新建任务"}</b>
+            <b>
+              {activeGroup
+                ? activeGroup.name
+                : task
+                  ? "T-" + task.id.slice(0, 6)
+                  : "新建任务"}
+            </b>
           </div>
           <div className="actions">
             {active && (
@@ -341,7 +425,72 @@ export function App() {
             </button>
           </div>
         </header>
-        {!task ? (
+        {activeGroup ? (
+          <div className="group-view scroll">
+            <div className="intro">
+              <div className="heading">
+                <h2>{activeGroup.name}</h2>
+                <span className="badge pending">
+                  <Users size={12} />
+                  {activeGroup.members.length} 名成员
+                </span>
+              </div>
+              {activeGroup.description && <p>{activeGroup.description}</p>}
+              <div className="actions">
+                <button disabled={busy} onClick={() => open("group-edit")}>
+                  <Pencil size={14} />
+                  编辑成员与角色
+                </button>
+                <button disabled={busy} onClick={() => open("agents")}>
+                  <Settings2 size={14} />
+                  管理 Agent 连接
+                </button>
+                <button
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => open("group-remove")}
+                >
+                  <Trash2 size={14} />
+                  删除群聊
+                </button>
+              </div>
+            </div>
+            <div className="group-body">
+              <section className="group-meta">
+                <b>关联项目目录</b>
+                <p>
+                  {activeGroup.workspacePath
+                    ? activeGroup.workspacePath
+                    : "未绑定项目目录（编辑群聊可选择隔离测试项目目录）"}
+                </p>
+              </section>
+              <section>
+                <b>群内 AI 成员</b>
+                <div className="group-member-grid">
+                  {activeGroup.members.map((m) => (
+                    <article className="member-card" key={m.id}>
+                      <div className="row">
+                        <b>@{m.displayName}</b>
+                        <span className="pill">{roleLabels[m.role]}</span>
+                      </div>
+                      <div className="row">
+                        <small>
+                          {m.agentName}
+                          {m.agentKind
+                            ? ` · ${agentKindLabels[m.agentKind]}`
+                            : ""}
+                          {m.agentModel ? ` · ${m.agentModel}` : ""}
+                        </small>
+                        <AgentStatusBadge status={m.agentStatus} />
+                      </div>
+                      {m.agentDetail && <small>{m.agentDetail}</small>}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </div>
+        ) : !task ? (
           <Composer create={create} ready={ready} busy={busy} />
         ) : (
           <>
@@ -723,6 +872,10 @@ export function App() {
           title={
             {
               about: "关于本地工作区",
+              agents: "Agent 连接与检测",
+              "group-create": "创建协作群聊",
+              "group-edit": "编辑群聊与成员",
+              "group-remove": "删除协作群聊",
               accept: "确认验收",
               cancel: "终止任务",
               issue: "登记阻塞",
@@ -735,13 +888,115 @@ export function App() {
           }
           close={() => open("")}
         >
-          {modal === "about" ? (
+          {modal === "agents" ? (
+            <AgentsPanel
+              agents={agents}
+              detected={detected}
+              busy={busy}
+              onDetect={() =>
+                attempt(async () => {
+                  const res = await window.relay.detectAgents();
+                  setDetected(res.detected);
+                })
+              }
+              onSave={(params: {
+                name: string;
+                kind: AgentKind;
+                endpoint: string;
+                model?: string;
+                apiKey?: string;
+              }) =>
+                attempt(async () => {
+                  await window.relay.saveAgent(params);
+                  await loadAgents();
+                  await loadGroups();
+                  notify("已保存 Agent 连接");
+                })
+              }
+              onTest={(id) =>
+                attempt(async () => {
+                  const res = await window.relay.testAgent(id);
+                  await loadAgents();
+                  await loadGroups();
+                  notify(
+                    res.agent.status === "available"
+                      ? "连接可用"
+                      : res.agent.detail || "连接检查完成",
+                  );
+                })
+              }
+              onRemove={(id) =>
+                attempt(async () => {
+                  await window.relay.removeAgent(id);
+                  await loadAgents();
+                  notify("已移除 Agent 连接");
+                })
+              }
+            />
+          ) : modal === "group-create" || modal === "group-edit" ? (
+            <GroupEditor
+              initial={modal === "group-edit" ? activeGroup : undefined}
+              agents={agents}
+              busy={busy}
+              onPickWorkspace={() => window.relay.pickWorkspace()}
+              onManageAgents={() => open("agents")}
+              onCancel={() => open("")}
+              onSubmit={(params: {
+                name: string;
+                workspacePath: string;
+                description: string;
+                members: GroupMemberDraft[];
+              }) =>
+                attempt(async () => {
+                  const res =
+                    modal === "group-edit" && activeGroup
+                      ? await window.relay.updateGroup({
+                          id: activeGroup.id,
+                          revision: activeGroup.revision,
+                          ...params,
+                        })
+                      : await window.relay.createGroup(params);
+                  await loadGroups();
+                  pickGroup(res.group);
+                  notify(
+                    modal === "group-edit" ? "群聊已更新" : "群聊创建成功",
+                  );
+                })
+              }
+            />
+          ) : modal === "group-remove" ? (
             <>
-              <p>Relay · 本地预览版 0.1.0</p>
-              <p>Python {python} · SQLite · 仅本机</p>
               <p>
-                任务和文本保存在本机应用数据目录。未连接 Code Agent、模型 API
-                或手机。关闭窗口会隐藏工作台，⌘Q 退出。
+                将删除群聊「{activeGroup?.name}
+                」及其成员绑定，已绑定的项目目录和 Agent 连接不受影响。
+              </p>
+              <div className="actions">
+                <button onClick={() => open("")}>取消</button>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void attempt(async () => {
+                      if (!activeGroup) return;
+                      await window.relay.removeGroup(activeGroup.id);
+                      await loadGroups();
+                      pickGroup();
+                      notify("已删除群聊");
+                    })
+                  }
+                >
+                  确认删除
+                </button>
+              </div>
+            </>
+          ) : modal === "about" ? (
+            <>
+              <p>Relay · 桌面版 0.1.0</p>
+              <p>Python {python} · SQLite · 支持真实 Agent 与本地工作区</p>
+              <p>
+                支持检测本机已登录的 Codex / Claude CLI 或添加 OpenAI 兼容
+                API（密钥经系统安全存储加密保存）。关闭窗口会隐藏工作台，⌘Q
+                退出。
               </p>
               <p>⌘K 搜索 · Enter 保存笔记 · Shift + Enter 换行</p>
             </>

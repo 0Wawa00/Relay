@@ -1,0 +1,422 @@
+"""Agent connection management, local CLI detection, and live connectivity checks."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import urllib.error
+import urllib.request
+import uuid
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from .workspace import text
+
+Data = dict[str, Any]
+
+VALID_KINDS = ("codex_cli", "claude_cli", "openai_compat")
+VALID_STATUSES = ("available", "needs_login", "unavailable", "unverified", "error")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _db_path(data: Path) -> Path:
+    data.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return data / "workspace.sqlite3"
+
+
+def ensure_tables(db: sqlite3.Connection) -> None:
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS agent_connections (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            endpoint TEXT NOT NULL,
+            model TEXT NOT NULL,
+            has_secret INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL,
+            detail TEXT NOT NULL,
+            checked_at TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+
+
+def _search_path() -> str:
+    parts: list[str] = []
+    current = os.environ.get("PATH", "")
+    if current:
+        parts.extend(p for p in current.split(os.pathsep) if p)
+    home = Path.home()
+    for candidate in (
+        str(home / ".local/bin"),
+        str(home / ".npm-global/bin"),
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/bin",
+    ):
+        if candidate not in parts:
+            parts.append(candidate)
+    return os.pathsep.join(parts)
+
+
+def resolve_cli(kind: str, configured: str = "") -> str | None:
+    if configured and configured.strip():
+        candidate = configured.strip()
+        if Path(candidate).is_file() and os.access(candidate, os.X_OK):
+            return candidate
+        found = shutil.which(candidate, path=_search_path())
+        if found:
+            return found
+    binary = "codex" if kind == "codex_cli" else "claude"
+    return shutil.which(binary, path=_search_path())
+
+
+def cli_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env["PATH"] = _search_path()
+    env.setdefault("HOME", str(Path.home()))
+    env.setdefault("LANG", "en_US.UTF-8")
+    return env
+
+
+def _run_probe(cmd: list[str], timeout: float = 10.0) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=cli_env(),
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return -1, "探测超时"
+    except OSError as exc:
+        return -1, str(exc)
+    output = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+    return proc.returncode, output
+
+
+def _probe_codex(binary: str) -> tuple[str, str]:
+    code, ver = _run_probe([binary, "--version"])
+    version_line = ver.splitlines()[0].strip() if ver else "codex"
+    if code != 0:
+        return "unavailable", f"无法运行 {binary}：{version_line}"
+    login_code, login_out = _run_probe([binary, "login", "status"])
+    detail_line = " ".join(login_out.split())
+    if login_code == 0 and "logged in" in login_out.lower():
+        return "available", f"{version_line} · {detail_line}"
+    return "needs_login", f"{version_line} · {detail_line or '请先执行 codex login'}"
+
+
+def _probe_claude(binary: str) -> tuple[str, str]:
+    code, ver = _run_probe([binary, "--version"])
+    version_line = ver.splitlines()[0].strip() if ver else "claude"
+    if code != 0:
+        return "unavailable", f"无法运行 {binary}：{version_line}"
+    auth_code, auth_out = _run_probe([binary, "auth", "status"])
+    if auth_code == 0:
+        try:
+            payload = json.loads(auth_out)
+            if isinstance(payload, dict) and payload.get("loggedIn") is True:
+                return "available", f"{version_line} · 已登录"
+        except json.JSONDecodeError:
+            if "true" in auth_out.lower() and "loggedin" in auth_out.lower():
+                return "available", f"{version_line} · 已登录"
+    return "needs_login", f"{version_line} · 未登录（可执行 claude auth login）"
+
+
+def detect_local_agents() -> list[Data]:
+    results: list[Data] = []
+    codex = resolve_cli("codex_cli")
+    if codex:
+        status, detail = _probe_codex(codex)
+    else:
+        status, detail = "unavailable", "未在本机 PATH 中找到 codex CLI"
+    results.append(
+        {
+            "kind": "codex_cli",
+            "name": "Codex CLI",
+            "endpoint": codex or "codex",
+            "model": "",
+            "status": status,
+            "detail": detail,
+            "found": bool(codex),
+        }
+    )
+
+    claude = resolve_cli("claude_cli")
+    if claude:
+        status, detail = _probe_claude(claude)
+    else:
+        status, detail = "unavailable", "未在本机 PATH 中找到 claude CLI"
+    results.append(
+        {
+            "kind": "claude_cli",
+            "name": "Claude Code CLI",
+            "endpoint": claude or "claude",
+            "model": "",
+            "status": status,
+            "detail": detail,
+            "found": bool(claude),
+        }
+    )
+    return results
+
+
+def _normalize_endpoint(kind: str, raw: str) -> str:
+    value = raw.strip()
+    if kind == "openai_compat":
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("API 地址必须以 http:// 或 https:// 开头")
+        return value.rstrip("/")
+    return value or ("codex" if kind == "codex_cli" else "claude")
+
+
+def _row_to_agent(row: tuple[Any, ...]) -> Data:
+    return {
+        "id": row[0],
+        "name": row[1],
+        "kind": row[2],
+        "endpoint": row[3],
+        "model": row[4],
+        "hasSecret": bool(row[5]),
+        "status": row[6],
+        "detail": row[7],
+        "checkedAt": row[8],
+        "createdAt": row[9],
+    }
+
+
+def list_agents(data: Path) -> list[Data]:
+    with closing(sqlite3.connect(_db_path(data))) as db, db:
+        ensure_tables(db)
+        rows = db.execute(
+            """
+            SELECT id, name, kind, endpoint, model, has_secret, status, detail, checked_at, created_at
+            FROM agent_connections
+            ORDER BY created_at ASC
+            """
+        ).fetchall()
+    return [_row_to_agent(row) for row in rows]
+
+
+def save_agent(data: Path, params: Data) -> Data:
+    kind = str(params.get("kind", "")).strip()
+    if kind not in VALID_KINDS:
+        raise ValueError("不支持的 Agent 类型")
+    name = text(params.get("name"), 120).strip()
+    endpoint = _normalize_endpoint(kind, str(params.get("endpoint", "")))
+    model = str(params.get("model", "")).strip()[:160]
+    has_secret = bool(params.get("hasSecret", False))
+    agent_id = str(params.get("id", "")).strip() or uuid.uuid4().hex
+    now = _now()
+
+    # Probe local CLI status immediately without calling any model.
+    if kind == "codex_cli":
+        binary = resolve_cli(kind, endpoint)
+        if binary:
+            endpoint = binary
+            status, detail = _probe_codex(binary)
+        else:
+            status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
+    elif kind == "claude_cli":
+        binary = resolve_cli(kind, endpoint)
+        if binary:
+            endpoint = binary
+            status, detail = _probe_claude(binary)
+        else:
+            status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
+    else:
+        if not model:
+            raise ValueError("请填写模型名称")
+        status, detail = "unverified", "已保存配置，请点击测试连接验证"
+
+    with closing(sqlite3.connect(_db_path(data))) as db, db:
+        ensure_tables(db)
+        db.execute("BEGIN IMMEDIATE")
+        existing = db.execute(
+            "SELECT created_at, has_secret FROM agent_connections WHERE id=?",
+            (agent_id,),
+        ).fetchone()
+        created_at = existing[0] if existing else now
+        if existing and "hasSecret" not in params:
+            has_secret = bool(existing[1])
+        db.execute(
+            """
+            INSERT OR REPLACE INTO agent_connections
+            (id, name, kind, endpoint, model, has_secret, status, detail, checked_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                agent_id,
+                name,
+                kind,
+                endpoint,
+                model,
+                int(has_secret),
+                status,
+                detail,
+                now,
+                created_at,
+            ),
+        )
+        row = db.execute(
+            """
+            SELECT id, name, kind, endpoint, model, has_secret, status, detail, checked_at, created_at
+            FROM agent_connections WHERE id=?
+            """,
+            (agent_id,),
+        ).fetchone()
+    return _row_to_agent(row)
+
+
+def remove_agent(data: Path, params: Data) -> Data:
+    agent_id = text(params.get("id"), 128).strip()
+    with closing(sqlite3.connect(_db_path(data))) as db, db:
+        ensure_tables(db)
+        db.execute("BEGIN IMMEDIATE")
+        table = db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='group_members'"
+        ).fetchone()
+        if table:
+            used = db.execute(
+                "SELECT count(*) FROM group_members WHERE agent_id=?", (agent_id,)
+            ).fetchone()[0]
+            if used > 0:
+                raise ValueError(f"该 Agent 正被 {used} 个群成员使用，请先解除绑定")
+        cur = db.execute("DELETE FROM agent_connections WHERE id=?", (agent_id,))
+        if cur.rowcount == 0:
+            raise ValueError("找不到该 Agent 连接")
+    return {"removed": True, "id": agent_id}
+
+
+def _test_openai_compat(endpoint: str, model: str, api_key: str) -> tuple[str, str]:
+    url = endpoint.rstrip("/") + "/chat/completions"
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    payload = json.dumps(
+        {
+            "model": model,
+            "messages": [{"role": "user", "content": "Reply with OK only."}],
+            "max_tokens": 16,
+            "temperature": 0,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            body = json.loads(raw)
+            content = ""
+            choices = body.get("choices")
+            if isinstance(choices, list) and choices:
+                msg = choices[0].get("message", {})
+                if isinstance(msg, dict):
+                    content = str(msg.get("content", "")).strip()
+            return (
+                "available",
+                f"HTTP {resp.status} · 模型 {model} 响应正常（{content[:32] or '已回复'}）",
+            )
+    except urllib.error.HTTPError as exc:
+        body_text = exc.read().decode("utf-8", errors="replace")[:200]
+        if exc.code == 401:
+            return "needs_login", f"HTTP 401 · 认证失败，请检查 API Key（{body_text}）"
+        if exc.code == 429:
+            return "error", f"HTTP 429 · 额度不足或触发限流（{body_text}）"
+        return "error", f"HTTP {exc.code} · {body_text or exc.reason}"
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        return "unavailable", f"连接失败：{exc}"
+
+
+def test_agent(data: Path, params: Data) -> Data:
+    agent_id = text(params.get("id"), 128).strip()
+    transient_secret = str(params.get("_secret", "")).strip()
+    now = _now()
+
+    with closing(sqlite3.connect(_db_path(data))) as db, db:
+        ensure_tables(db)
+        row = db.execute(
+            """
+            SELECT id, name, kind, endpoint, model, has_secret, status, detail, checked_at, created_at
+            FROM agent_connections WHERE id=?
+            """,
+            (agent_id,),
+        ).fetchone()
+    if not row:
+        raise ValueError("找不到该 Agent 连接")
+
+    agent = _row_to_agent(row)
+    kind = agent["kind"]
+    endpoint = agent["endpoint"]
+
+    if kind == "codex_cli":
+        binary = resolve_cli(kind, endpoint)
+        if not binary:
+            status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
+        else:
+            status, detail = _probe_codex(binary)
+    elif kind == "claude_cli":
+        binary = resolve_cli(kind, endpoint)
+        if not binary:
+            status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
+        else:
+            status, detail = _probe_claude(binary)
+    else:
+        status, detail = _test_openai_compat(endpoint, agent["model"], transient_secret)
+
+    with closing(sqlite3.connect(_db_path(data))) as db, db:
+        ensure_tables(db)
+        db.execute(
+            "UPDATE agent_connections SET status=?, detail=?, checked_at=? WHERE id=?",
+            (status, detail, now, agent_id),
+        )
+        updated = db.execute(
+            """
+            SELECT id, name, kind, endpoint, model, has_secret, status, detail, checked_at, created_at
+            FROM agent_connections WHERE id=?
+            """,
+            (agent_id,),
+        ).fetchone()
+    return _row_to_agent(updated)
+
+
+def get_agent(data: Path, agent_id: str) -> Data:
+    with closing(sqlite3.connect(_db_path(data))) as db, db:
+        ensure_tables(db)
+        row = db.execute(
+            """
+            SELECT id, name, kind, endpoint, model, has_secret, status, detail, checked_at, created_at
+            FROM agent_connections WHERE id=?
+            """,
+            (agent_id,),
+        ).fetchone()
+    if not row:
+        raise ValueError("找不到该 Agent 连接")
+    return _row_to_agent(row)
+
+
+def agent_dispatch(data: Path, method: str, params: Data) -> Data:
+    if method == "agent.detect":
+        return {"detected": detect_local_agents()}
+    if method == "agent.list":
+        return {"agents": list_agents(data)}
+    if method == "agent.save":
+        return {"agent": save_agent(data, params)}
+    if method == "agent.remove":
+        return remove_agent(data, params)
+    if method == "agent.test":
+        return {"agent": test_agent(data, params)}
+    raise ValueError("不支持的 Agent 操作")
