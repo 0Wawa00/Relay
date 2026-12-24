@@ -77,16 +77,14 @@ export function RolesPanel({
   return (
     <div className="roles-panel">
       <div className="row">
-        <small>
-          系统内置角色支持：默认系统提示词 / 增量补充 / 覆盖系统提示词
-        </small>
+        <span className="pill">全局生效</span>
         <button
           className="primary"
           disabled={busy}
           onClick={() => setCreating(!creating)}
         >
           <Plus size={14} />
-          新建自定义角色
+          新建角色
         </button>
       </div>
 
@@ -241,9 +239,7 @@ export function RolesPanel({
       <div className="role-section">
         <b>自定义角色（{customs.length}）</b>
         {customs.length === 0 ? (
-          <small className="empty-hint">
-            尚未创建自定义角色，可点击右上角新建并在创建群聊时直接选用。
-          </small>
+          <small className="empty-hint">暂无自定义角色</small>
         ) : (
           customs.map((role) => (
             <div className="role-card" key={role.id}>

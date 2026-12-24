@@ -132,6 +132,7 @@ export type DetectedAgent = {
   status: AgentStatus;
   detail: string;
   found: boolean;
+  iconDataUrl?: string;
   diagnostics?: AgentDiagnostics;
 };
 
@@ -146,6 +147,7 @@ export type AgentConnection = {
   detail: string;
   checkedAt: string;
   createdAt: string;
+  iconDataUrl?: string;
 };
 
 export type GroupMemberDraft = {
@@ -153,6 +155,8 @@ export type GroupMemberDraft = {
   displayName: string;
   role: AgentRole;
   agentId: string;
+  promptMode?: "" | PromptMode;
+  promptText?: string;
 };
 
 export type GroupMember = {
@@ -163,6 +167,8 @@ export type GroupMember = {
   roleSource?: "builtin" | "custom";
   roleAccessMode?: RoleAccessMode;
   rolePromptMode?: PromptMode;
+  promptMode?: "" | PromptMode;
+  promptText?: string;
   structuredVerdict?: boolean;
   agentId: string;
   sortOrder: number;

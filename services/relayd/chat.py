@@ -21,7 +21,7 @@ from typing import Any
 from .agents import cli_env, resolve_cli
 from .groups import get_group
 from .native_codex import resolve_codex_socket, run_codex_desktop_turn
-from .roles import build_execution_prompt, resolve_role
+from .roles import build_execution_prompt, resolve_prompt, resolve_role
 from .workspace import text
 
 Data = dict[str, Any]
@@ -642,7 +642,19 @@ def _execute_member(
 
 
 def _member_role_spec(data: Path, member: Data) -> Data:
-    return resolve_role(data, str(member["role"]))
+    spec = dict(resolve_role(data, str(member["role"])))
+    override_mode = str(member.get("promptMode", "")).strip()
+    override_text = str(member.get("promptText", "")).strip()
+    if override_mode in ("default", "append", "override"):
+        base_prompt = str(
+            spec.get("defaultPrompt") or spec.get("effectivePrompt") or ""
+        )
+        spec["promptMode"] = override_mode
+        spec["promptText"] = override_text
+        spec["effectivePrompt"] = resolve_prompt(
+            base_prompt, override_mode, override_text
+        )
+    return spec
 
 
 def _is_reviewer_member(member: Data) -> bool:

@@ -106,6 +106,12 @@ function connect() {
         HOME: process.env.HOME || "",
         PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
         USER: process.env.USER || "",
+        ...(process.env.CODEX_HOME
+          ? { CODEX_HOME: process.env.CODEX_HOME }
+          : {}),
+        ...(process.env.ANTIGRAVITY_LS_ADDRESS
+          ? { ANTIGRAVITY_LS_ADDRESS: process.env.ANTIGRAVITY_LS_ADDRESS }
+          : {}),
       },
     },
   );

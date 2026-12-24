@@ -12,6 +12,7 @@ from typing import Any
 from .agents import ensure_tables as ensure_agent_tables
 from .roles import (
     BUILTIN_ROLES,
+    VALID_PROMPT_MODES,
     canonical_role_id,
     role_exists,
 )
@@ -53,11 +54,24 @@ def ensure_tables(db: sqlite3.Connection) -> None:
             display_name TEXT NOT NULL,
             role TEXT NOT NULL,
             agent_id TEXT NOT NULL,
+            prompt_mode TEXT NOT NULL DEFAULT '',
+            prompt_text TEXT NOT NULL DEFAULT '',
             sort_order INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
         )
         """
     )
+    existing_cols = {
+        r[1] for r in db.execute("PRAGMA table_info(group_members)").fetchall()
+    }
+    if "prompt_mode" not in existing_cols:
+        db.execute(
+            "ALTER TABLE group_members ADD COLUMN prompt_mode TEXT NOT NULL DEFAULT ''"
+        )
+    if "prompt_text" not in existing_cols:
+        db.execute(
+            "ALTER TABLE group_members ADD COLUMN prompt_text TEXT NOT NULL DEFAULT ''"
+        )
 
 
 def _validate_members(db: sqlite3.Connection, raw_members: object) -> list[Data]:
@@ -85,6 +99,21 @@ def _validate_members(db: sqlite3.Connection, raw_members: object) -> list[Data]
         ).fetchone()
         if not exists:
             raise ValueError(f"成员「{display_name}」绑定的 Agent 不存在")
+        prompt_mode = str(item.get("promptMode", "")).strip()
+        if prompt_mode == "inherit":
+            prompt_mode = ""
+        if prompt_mode and prompt_mode not in VALID_PROMPT_MODES:
+            raise ValueError(f"成员「{display_name}」的提示词模式无效")
+        raw_prompt = str(item.get("promptText", ""))
+        if "\x00" in raw_prompt:
+            raise ValueError(f"成员「{display_name}」的提示词包含无效字符")
+        prompt_text = raw_prompt.strip()
+        if len(prompt_text.encode("utf-8")) > 16000:
+            raise ValueError(f"成员「{display_name}」的提示词超过 16000 字节")
+        if prompt_mode in ("append", "override") and not prompt_text:
+            raise ValueError(f"成员「{display_name}」的自定义提示词不能为空")
+        if prompt_mode in ("", "default"):
+            prompt_text = ""
         member_id = str(item.get("id", "")).strip() or uuid.uuid4().hex
         validated.append(
             {
@@ -92,6 +121,8 @@ def _validate_members(db: sqlite3.Connection, raw_members: object) -> list[Data]
                 "displayName": display_name,
                 "role": role,
                 "agentId": agent_id,
+                "promptMode": prompt_mode,
+                "promptText": prompt_text,
                 "sortOrder": idx,
             }
         )
@@ -111,7 +142,8 @@ def _load_group(db: sqlite3.Connection, group_id: str) -> Data:
     members_rows = db.execute(
         """
         SELECT m.id, m.display_name, m.role, m.agent_id, m.sort_order, m.created_at,
-               a.name, a.kind, a.model, a.status, a.detail
+               a.name, a.kind, a.model, a.status, a.detail,
+               m.prompt_mode, m.prompt_text
         FROM group_members m
         LEFT JOIN agent_connections a ON a.id = m.agent_id
         WHERE m.group_id=?
@@ -162,6 +194,8 @@ def _load_group(db: sqlite3.Connection, group_id: str) -> Data:
                 "roleSource": role_source,
                 "roleAccessMode": role_access,
                 "rolePromptMode": role_prompt_mode,
+                "promptMode": r[11] or "",
+                "promptText": r[12] or "",
                 "structuredVerdict": structured_verdict,
                 "agentId": r[3],
                 "sortOrder": r[4],
@@ -232,8 +266,8 @@ def create_group(data: Path, params: Data) -> Data:
             db.execute(
                 """
                 INSERT INTO group_members
-                (id, group_id, display_name, role, agent_id, sort_order, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                (id, group_id, display_name, role, agent_id, prompt_mode, prompt_text, sort_order, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     member["id"],
@@ -241,6 +275,8 @@ def create_group(data: Path, params: Data) -> Data:
                     member["displayName"],
                     member["role"],
                     member["agentId"],
+                    member["promptMode"],
+                    member["promptText"],
                     member["sortOrder"],
                     now,
                 ),
@@ -287,8 +323,8 @@ def update_group(data: Path, params: Data) -> Data:
             db.execute(
                 """
                 INSERT INTO group_members
-                (id, group_id, display_name, role, agent_id, sort_order, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                (id, group_id, display_name, role, agent_id, prompt_mode, prompt_text, sort_order, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     member["id"],
@@ -296,6 +332,8 @@ def update_group(data: Path, params: Data) -> Data:
                     member["displayName"],
                     member["role"],
                     member["agentId"],
+                    member["promptMode"],
+                    member["promptText"],
                     member["sortOrder"],
                     now,
                 ),
@@ -308,6 +346,13 @@ def remove_group(data: Path, params: Data) -> Data:
     with closing(sqlite3.connect(_db_path(data))) as db, db:
         ensure_tables(db)
         db.execute("BEGIN IMMEDIATE")
+        for table in ("group_messages", "group_runs"):
+            exists = db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                (table,),
+            ).fetchone()
+            if exists:
+                db.execute(f"DELETE FROM {table} WHERE group_id=?", (group_id,))
         db.execute("DELETE FROM group_members WHERE group_id=?", (group_id,))
         cur = db.execute("DELETE FROM groups WHERE id=?", (group_id,))
         if cur.rowcount == 0:

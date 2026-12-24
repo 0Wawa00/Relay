@@ -1030,9 +1030,7 @@ export function App() {
               <p>Relay · 桌面版 0.1.0</p>
               <p>Python {python} · SQLite · 支持真实 Agent 与本地工作区</p>
               <p>
-                支持检测本机已登录的 Codex / Claude CLI 或添加 OpenAI 兼容
-                API（密钥经系统安全存储加密保存）。关闭窗口会隐藏工作台，⌘Q
-                退出。
+                支持检测本机 Codex / Antigravity 与 OpenAI 兼容 API（密钥经系统安全存储加密保存）。关闭窗口会隐藏工作台，⌘Q 退出。
               </p>
               <p>⌘K 搜索 · Enter 保存笔记 · Shift + Enter 换行</p>
             </>

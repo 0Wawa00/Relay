@@ -15,8 +15,8 @@ it("renders inline member rows and missing-agent warning in GroupEditor", () => 
       onCancel={() => undefined}
     />,
   );
-  expect(html).toContain("群内 AI 成员（2）");
-  expect(html).toContain("还没有可用的 Agent 连接");
+  expect(html).toContain("成员（2）");
+  expect(html).toContain("尚未连接 Agent");
   expect(html).toContain("开发者");
   expect(html).toContain("代码评审者");
 });
@@ -58,9 +58,7 @@ it("renders RolesPanel with built-in roles, 3-mode note, and custom section", ()
     />,
   );
   expect(html).toContain("系统内置基础角色（1）");
-  expect(html).toContain("默认系统提示词");
-  expect(html).toContain("增量补充");
-  expect(html).toContain("覆盖系统提示词");
+  expect(html).toContain("全局生效");
   expect(html).toContain("安全审计员");
 });
 
@@ -91,5 +89,7 @@ it("renders configured agent status and never echoes API secrets", () => {
   );
   expect(html).toContain("Local Codex");
   expect(html).toContain("可用");
-  expect(html).toContain("codex-cli 0.179.0");
+  expect(html).toContain("已连接");
+  expect(html).toContain("本机检测");
+  expect(html).toContain("/usr/local/bin/codex");
 });
