@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
+import { createConnection, type Socket } from "node:net";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -37,6 +38,7 @@ const allowed = new Set([
   "chat.send",
   "chat.stop",
   "chat.pause",
+  "chat.resume",
   "chat.accept",
 ]);
 
@@ -90,19 +92,15 @@ function deleteSecret(id: string) {
 
 function connect() {
   const root = process.resourcesPath;
+  const userData = app.getPath("userData");
+  const socketPath = join(userData, "relayd.sock");
   const child = spawn(
-    join(root, "python/bin/python3.12"),
-    [
-      "-I",
-      "-B",
-      "-S",
-      "-u",
-      join(root, "relayd/server.py"),
-      app.getPath("userData"),
-    ],
+    process.execPath,
+    [join(root, "relayd/main.js"), userData, socketPath],
     {
-      stdio: ["pipe", "pipe", "inherit"],
+      stdio: ["ignore", "pipe", "inherit"],
       env: {
+        ELECTRON_RUN_AS_NODE: "1",
         LANG: "en_US.UTF-8",
         HOME: process.env.HOME || "",
         PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
@@ -118,35 +116,74 @@ function connect() {
   );
   let next = 0;
   let offline = false;
+  let socket: Socket | null = null;
   const pending = new Map<number, (response: unknown) => void>();
+  const readyPromise = new Promise<Socket>((resolve, reject) => {
+    const rl = createInterface({ input: child.stdout });
+    const timer = setTimeout(() => {
+      reject(new Error("后台启动超时"));
+    }, 10000);
+    rl.on("line", (line) => {
+      if (!line.startsWith("READY ")) return;
+      clearTimeout(timer);
+      rl.close();
+      const targetSock = line.slice("READY ".length).trim() || socketPath;
+      const client = createConnection(targetSock);
+      let buf = "";
+      client.setEncoding("utf8");
+      client.on("connect", () => {
+        socket = client;
+        resolve(client);
+      });
+      client.on("data", (chunk: string) => {
+        buf += chunk;
+        let idx = buf.indexOf("\n");
+        while (idx >= 0) {
+          const raw = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          idx = buf.indexOf("\n");
+          if (!raw) continue;
+          try {
+            const response = JSON.parse(raw);
+            pending.get(response.id)?.(response);
+          } catch {
+            close();
+          }
+        }
+      });
+      client.on("error", (err) => {
+        clearTimeout(timer);
+        if (!socket) reject(err);
+        else close();
+      });
+      client.on("close", close);
+    });
+  });
   function close() {
     offline = true;
     for (const finish of pending.values())
       finish({ error: "后台已断开，请退出后重新打开 Relay" });
+    pending.clear();
   }
   child.on("exit", close);
   child.on("error", close);
-  child.stdin.on("error", close);
-  createInterface({ input: child.stdout }).on("line", (line) => {
-    try {
-      const response = JSON.parse(line);
-      pending.get(response.id)?.(response);
-    } catch {
-      close();
-    }
+  app.on("before-quit", () => {
+    socket?.end();
+    child.kill("SIGTERM");
   });
-  app.on("before-quit", () => child.stdin.end());
 
-  function callBackend(
+  async function callBackend(
     method: string,
     params: unknown,
     timeoutMs = 15000,
   ): Promise<unknown> {
-    if (offline) return Promise.reject(new Error("后台不可用，请重新打开 Relay"));
+    if (offline) throw new Error("后台不可用，请重新打开 Relay");
+    const client = socket ?? (await readyPromise);
+    if (offline) throw new Error("后台不可用，请重新打开 Relay");
     const id = ++next;
     const message = JSON.stringify({ jsonrpc: "2.0", id, method, params });
     if (Buffer.byteLength(message) > 1024 * 1024)
-      return Promise.reject(new Error("请求内容过长"));
+      throw new Error("请求内容过长");
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id);
@@ -159,7 +196,7 @@ function connect() {
         if (reply.error) reject(new Error(reply.error));
         else resolve(reply.result);
       });
-      child.stdin.write(message + "\n");
+      client.write(message + "\n");
     });
   }
 
@@ -250,14 +287,35 @@ function connect() {
     if (method === "agent.detect" || method === "agent.startCodexDaemon") {
       return callBackend(method, params, 30000);
     }
-    if (method === "chat.send") {
+    if (method === "chat.send" || method === "chat.resume") {
       const raw =
         params && typeof params === "object"
           ? { ...(params as Record<string, unknown>) }
           : {};
       const secretsMap = readSecrets();
       const decrypted: Record<string, string> = {};
+      const groupId = typeof raw.groupId === "string" ? raw.groupId.trim() : "";
+      let allowedAgentIds: Set<string> | null = null;
+      if (groupId) {
+        try {
+          const groupRes = (await callBackend(
+            "group.get",
+            { id: groupId },
+            10000,
+          )) as { group?: { members?: Array<{ agentId?: string }> } };
+          if (Array.isArray(groupRes.group?.members)) {
+            allowedAgentIds = new Set(
+              groupRes.group.members
+                .map((m) => String(m.agentId ?? "").trim())
+                .filter(Boolean),
+            );
+          }
+        } catch {
+          allowedAgentIds = null;
+        }
+      }
       for (const id of Object.keys(secretsMap)) {
+        if (allowedAgentIds && !allowedAgentIds.has(id)) continue;
         const val = loadSecret(id);
         if (val) decrypted[id] = val;
       }

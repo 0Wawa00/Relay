@@ -1,23 +1,20 @@
-"""Build an ad-hoc signed Apple Silicon preview with an isolated uv Python."""
+"""Build an ad-hoc signed Apple Silicon preview using Electron's bundled Node.js."""
 
 import json
 import platform
 import plistlib
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
 desktop = Path("apps/desktop")
 electron = desktop / "node_modules/electron/dist"
-runtime = Path(sys.base_prefix)
-if (
-    platform.system() != "Darwin"
-    or platform.machine() != "arm64"
-    or not (runtime / "lib/libpython3.12.dylib").exists()
-):
-    raise SystemExit("Use a relocatable uv Python 3.12 on Apple Silicon.")
+if platform.system() != "Darwin" or platform.machine() != "arm64":
+    raise SystemExit("Build Relay.app on Apple Silicon macOS.")
+relayd_dist = desktop / "dist/relayd"
+if not (relayd_dist / "main.js").is_file():
+    raise SystemExit("Build apps/desktop first so dist/relayd/main.js exists.")
 out = Path("build")
 out.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=out) as tmp:
@@ -76,28 +73,9 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     )
     for name in ("LICENSE", "LICENSES.chromium.html"):
         shutil.copy2(electron / name, resources / name)
-    python = resources / "python"
-    (python / "bin").mkdir(parents=True)
-    shutil.copy2(runtime / "bin/python3.12", python / "bin/python3.12")
-    shutil.copytree(
-        runtime / "lib/python3.12",
-        python / "lib/python3.12",
-        ignore=shutil.ignore_patterns(
-            "__pycache__",
-            "site-packages",
-            "test",
-            "idlelib",
-            "tkinter",
-            "ensurepip",
-            "_tkinter*",
-        ),
-    )
-    shutil.copy2(runtime / "lib/libpython3.12.dylib", python / "lib")
-    shutil.copytree(
-        "services/relayd",
-        resources / "relayd",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
+    relayd_target = resources / "relayd"
+    shutil.copytree(relayd_dist, relayd_target)
+    (relayd_target / "package.json").write_text(json.dumps({"type": "module"}))
     if Path("integrations").is_dir():
         shutil.copytree(
             "integrations",

@@ -53,6 +53,8 @@ contextBridge.exposeInMainWorld("relay", {
     ipcRenderer.invoke("relay", "chat.stop", { runId }),
   chatPause: (runId: string) =>
     ipcRenderer.invoke("relay", "chat.pause", { runId }),
+  chatResume: (runId: string) =>
+    ipcRenderer.invoke("relay", "chat.resume", { runId }),
   chatAccept: (runId: string) =>
     ipcRenderer.invoke("relay", "chat.accept", { runId }),
 });

@@ -20,11 +20,12 @@ try {
   console.log(await page.locator("body").innerText());
   const status = await page.evaluate(() => window.relay.status());
   assert.equal(status.mode, "local");
-  assert.match(status.python, /^3\.12\./);
+  assert.equal(status.transport, "unix-socket");
+  assert.match(status.runtime, /^node-/);
   console.log(
     "ready ms",
     Math.round(performance.now() - started),
-    status.python,
+    status.runtime,
   );
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].close(),
