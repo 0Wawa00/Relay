@@ -149,7 +149,12 @@ export function GroupChat({
           {activeRun && (
             <span className={"agent-status " + activeRun.state}>
               {runStateLabels[activeRun.state]}
-              {activeRun.round > 0 ? ` · 第 ${activeRun.round} 轮` : ""}
+              {activeRun.round > 0
+                ? ` · 第 ${activeRun.round}${activeRun.maxRounds ? `/${activeRun.maxRounds}` : ""} 轮`
+                : ""}
+              {activeRun.state === "running" && activeRun.activeMemberId
+                ? ` · @${group.members.find((m) => m.id === activeRun.activeMemberId)?.displayName || "处理中"}`
+                : ""}
             </span>
           )}
         </div>
