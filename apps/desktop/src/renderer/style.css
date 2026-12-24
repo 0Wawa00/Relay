@@ -676,26 +676,88 @@ code {
   margin: 8px 0;
   color: #75798b;
 }
-dialog {
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  width: min(550px, 92vw);
-  padding: 24px;
+dialog.modal {
+  border: 1px solid #e2e4ee;
+  border-radius: 16px;
+  width: min(520px, 92vw);
+  max-height: min(86vh, 820px);
+  padding: 0;
   color: inherit;
-  box-shadow: 0 20px 80px #1616352e;
+  background: #ffffff;
+  box-shadow:
+    0 24px 70px #16163526,
+    0 4px 16px #16163510;
+  overflow: hidden;
 }
-dialog::backdrop {
-  background: #17162f50;
-  backdrop-filter: blur(3px);
+dialog.modal[open] {
+  display: flex;
+  flex-direction: column;
 }
-dialog textarea,
-dialog .actions {
-  margin-top: 16px;
+dialog.modal.wide {
+  width: min(760px, 92vw);
+}
+dialog.modal::backdrop {
+  background: #14152847;
+  backdrop-filter: blur(5px);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  background: #fcfcfe;
+}
+.modal-head h3 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+.modal-close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: #6a6e82;
+}
+.modal-close:hover {
+  background: #efeff6;
+  color: #1e202b;
+}
+.modal-body {
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modal-body > .actions {
+  justify-content: flex-end;
+  padding-top: 4px;
 }
 dialog textarea {
   font:
     13px/1.6 Menlo,
     monospace;
+}
+.modal-body select {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  border: 1px solid #dedfe9;
+  background: #fff;
+  padding: 9px 10px;
+  font-weight: 400;
+}
+.modal-body select:focus {
+  outline: none;
+  border-color: #a396ef;
+  box-shadow: 0 0 0 3px #6549e914;
 }
 .toast {
   position: fixed;
@@ -848,19 +910,29 @@ button.link.mini {
 .group-editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-width: min(640px, 82vw);
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
 }
 .agent-card,
 .member-card {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 14px;
+  padding: 13px 15px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fafafe;
+  border-radius: 12px;
+  background: #f9f9fd;
+  min-width: 0;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.agent-card:hover,
+.role-card:hover {
+  border-color: #d6d8e8;
+  box-shadow: 0 2px 8px #181a3808;
 }
 .member-card {
   flex-direction: column;
@@ -876,12 +948,46 @@ button.link.mini {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+}
+.agent-card > div {
+  flex: 1;
+}
+.agent-card small,
+.role-card small {
+  color: #656a7e;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+.agent-card .row,
+.role-card .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agent-card .actions,
+.role-card .actions {
+  flex: none;
+  flex-wrap: wrap;
 }
 .agent-form {
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
+  padding: 14px 16px;
+  border: 1px solid #d9d6f4;
+  border-radius: 12px;
+  background: #fcfcff;
+  gap: 10px;
+}
+.agent-form label,
+.group-editor label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #36394c;
+}
+.agent-form .actions,
+.group-editor > .actions,
+.role-editor .actions {
+  justify-content: flex-end;
+  padding-top: 6px;
+  border-top: 1px solid #f0f1f6;
 }
 .agent-status,
 .pill {
@@ -894,6 +1000,7 @@ button.link.mini {
   border-radius: 999px;
   background: #eef0f7;
   color: #4f5468;
+  white-space: nowrap;
 }
 .agent-status.available {
   background: #e6f7ee;
@@ -912,18 +1019,46 @@ button.link.mini {
 .inline-input {
   display: flex;
   gap: 8px;
+  align-items: stretch;
 }
 .members-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
+.member-row-head,
 .member-row {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr 1.3fr auto;
+  grid-template-columns: 1.05fr 0.95fr 1.35fr 36px;
   gap: 8px;
   align-items: center;
+}
+.member-row-head {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.member-row button.danger {
+  padding: 0;
+  width: 34px;
+  height: 36px;
+}
+@media (max-width: 640px) {
+  .member-row-head {
+    display: none;
+  }
+  .member-row {
+    grid-template-columns: 1fr;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fafafe;
+  }
 }
 .warning-banner {
   padding: 10px 12px;
@@ -1074,18 +1209,20 @@ button.link.mini {
   gap: 10px;
 }
 .roles-panel {
-  min-width: min(680px, 84vw);
-  max-height: 70vh;
-  overflow-y: auto;
+  width: 100%;
+  min-width: 0;
 }
 .role-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 13px 15px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fafafe;
+  border-radius: 12px;
+  background: #f9f9fd;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .role-editor {
   margin-top: 6px;
