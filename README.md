@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="#downloads"><strong>Downloads</strong></a> ·
+  <a href="#核心能力与当前状态">核心能力</a> ·
   <a href="#快速体验">快速体验</a> ·
   <a href="#核心引擎">核心引擎</a> ·
   <a href="#从源码构建">从源码构建</a> ·
@@ -15,70 +16,78 @@
 
 Relay 是一款面向研发者的 AI 群聊协作产品。用户可以接入已有的 Code Agent 或大模型 API，为 AI 成员分配角色，通过群聊、@ 和自主交接完成复杂研发任务，并通过手机远程管理电脑上的 AI 工作。
 
-> **当前进度 · 0.1.0 本地预览版**
-> 现在可以离线检查文件副本、比较版本、跟踪阻塞项并导出验收结果。上面描述的 AI 群聊、自主交接和手机远程管理仍在规划中。体验示例无需 API 密钥。
+> **当前进度 · 0.1.0 预览版（PR #14–#16 待合入主线）**
+> 已打通本机 **Codex CLI** 探测与连接、OpenAI 兼容 API（系统安全存储加密密钥）、**创建群聊并内联创建 AI 成员与绑定角色**、**6 个系统内置基础角色 + 自定义角色**（内置角色提示词支持默认 / 增量补充 / 覆盖三种模式）、真实 `@点名` 协作、独立只读审查自动交接、真实 `git diff` 快照及暂停/终止/验收。手机远程管理、Antigravity 桌面原生回显与正式公证发布仍在规划中。
 
 ## Downloads
 
-登录有仓库访问权限的 GitHub 账号后，按系统选择下载。当前提供 [桌面预览版源码](https://github.com/kevinvv03/Relay/tree/42d4caf341e195d2ef79c650c1a1a90ead41b4c0)，[Releases](https://github.com/kevinvv03/Relay/releases) 暂无预编译安装包。
+登录有仓库访问权限的 GitHub 账号后，按系统选择下载。当前 [Releases](https://github.com/kevinvv03/Relay/releases) 尚未发布预编译 DMG，可从源码构建或使用本地打包脚本生成 `.dmg`。
 
-| 系统 | 下载 | 桌面端支持情况 |
+| 系统 | 获取方式 | 桌面端支持情况 |
 | :--- | :--- | :--- |
-| macOS · Apple Silicon（M 系列） | [下载源码 ZIP][zip] | 已验证，可[在本机构建并运行](#从源码构建) |
-| macOS · Intel | [下载源码 ZIP][zip] | 暂不支持 Intel 打包 |
-| Windows | [下载源码 ZIP][zip] | 仅供查阅，暂无 Windows 构建流程 |
-| Linux | [下载源码 tar.gz][tar] | 可运行离线工程检查，暂无桌面安装包 |
+| macOS · Apple Silicon（M 系列） | [源码 ZIP][zip] 或[本机打包](#从源码构建) | 已验证，可生成 `Relay.app` / `Relay-0.1.0-arm64.zip` / `.dmg`（临时签名） |
+| macOS · Intel | [源码 ZIP][zip] | 暂不支持 Intel 打包 |
+| Windows | [源码 ZIP][zip] | 仅供查阅，暂无 Windows 构建流程 |
+| Linux | [源码 tar.gz][tar] | 可运行离线工程检查，暂无桌面安装包 |
 
-[zip]: https://github.com/kevinvv03/Relay/archive/42d4caf341e195d2ef79c650c1a1a90ead41b4c0.zip
-[tar]: https://github.com/kevinvv03/Relay/archive/42d4caf341e195d2ef79c650c1a1a90ead41b4c0.tar.gz
+[zip]: https://github.com/kevinvv03/Relay/archive/main.zip
+[tar]: https://github.com/kevinvv03/Relay/archive/main.tar.gz
+
+**在其他 Apple Silicon Mac 上打开临时签名包（测试版）：**
+当前本地测试包使用 ad-hoc 签名，未经 Apple Developer ID 公证。若首次打开提示“无法验证开发者”，请在终端执行：
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Relay.app
+```
 
 **如何选择 Mac 版本？** 打开苹果菜单 →「关于本机」。看到「芯片 Apple M…」请选择 Apple Silicon，看到「处理器 Intel…」请选择 Intel。
 
+## 核心能力与当前状态
+
+| 能力 | 状态 | 说明 |
+| :--- | :--- | :--- |
+| **Codex CLI 接入** | 已实测通过 | 打包运行时已检测 `codex-cli 0.179.0`（`Logged in using ChatGPT`），并在隔离 Git 仓库内跑通真实修改、测试、只读审查自动交接与验收 |
+| **Antigravity CLI（`agy`）接入** | 已实现入口，待真机安装实测 | 支持本机检测与路径配置；未在 `PATH` 找到 `agy` 时诚实报告不可用与提示 |
+| **OpenAI 兼容 API 接入** | 已实现，待付费端点实测 | 支持自定义 Base URL、模型名与连通性测试；API Key 使用 Electron `safeStorage` 加密存储，不写入 SQLite |
+| **建群内联建人与角色绑定** | 已实测通过 | 创建群聊时直接添加 AI 成员、绑定 Agent 与分配角色，事务持久化且重启可恢复 |
+| **角色与提示词库** | 已实测通过 | 内置 6 个基础角色（方案设计者、方案评审者、开发者、代码评审者、测试工程师、通用成员）+ 自定义角色；内置角色提示词支持 **默认 / 增量补充 / 覆盖** 三种配置（支持一键恢复默认） |
+| **真实群聊与自主审查交接** | 单轮已真机通过，多轮退回待真机复核 | 支持 `chat`（`@` 触发）、`repair_review`（自动交接至 `--ephemeral --sandbox read-only` 审查线程）、`review_once`（只读） |
+| **本地单文件副本工作台** | 已回归通过 | 保留版本差异、静态检查报告、笔记、人工阻塞/复核、验收、导出与 SQLite 恢复 |
+| **多轮真实退回返修 / 正式公证 / 手机端** | 规划中 / 待验证 | 多轮退回（A1→A2）、Antigravity 桌面 Sidecar 回显、Apple 公证与手机远程管理尚未完成真机交付 |
+
 ## 快速体验
 
-启动 Relay 后，试着整理一份 JSON 配置，看看每次改动如何影响检查结果。
+### 方式一：真实群聊与角色协作（需本机已登录 `codex` 或配置 OpenAI 兼容 API）
+
+1. 打开侧栏 **Agent 连接** → **检测本机 Agent** → 一键接入 **Codex CLI**（或手动添加 OpenAI 兼容 API）。
+2. （可选）打开 **角色与提示词**，查看 6 个系统内置基础角色，按需切换「默认系统提示词 / 系统提示词基础上增量补充 / 覆盖系统提示词」，或新建自定义角色。
+3. 点击侧栏 **新建群聊**，填写群名并选择隔离的 Git 项目目录，直接在弹窗内创建成员（如 `@开发者` 绑定 `开发者` 角色、`@代码评审者` 绑定 `代码评审者` 角色）。
+4. 在群聊中选择 **修复并审查（自动交接）**，输入任务并 `@开发者`。完成后 Relay 会自动捕获真实 `git diff` 并交由独立只读审查线程复核，最后由你验收。
+
+### 方式二：离线本地单文件工作台（无需 API 密钥）
 
 1. 在 **新建任务** 中选择 **修复并审查**，点击 **填入示例** → **开始接力**。
-2. 打开 **版本差异**，对比原始副本 A1 和整理后的 A2。示例的两条建议分别对应行尾空白和文件末尾缺少换行。
+2. 打开 **版本差异**，对比原始副本 A1 和整理后的 A2。
 3. 在 **检查报告** 确认 A2 没有遗留问题，点击 **验收 A2**，再将结果导出到新文件。原文件保持不变。
 
 ![Relay 工作区中，settings.json 从 A1 的两条建议到 A2 的零条建议，等待用户验收](.github/assets/workspace.png)
-
-| 你想做什么 | 选择的模式 | Relay 会做什么 |
-| :--- | :--- | :--- |
-| 只了解风险 | **只审一次** | 检查原始副本并生成报告，保留原文 |
-| 修改后再确认 | **修复并审查** | 自动补齐末尾换行、清理 TXT 和 JSON 的行尾空白。其他问题可手动修改后提交新版 |
-
-本地规则可以识别 Python 语法错误、JSON 格式问题和合并冲突标记，不会执行导入的代码。每个任务支持一个不超过 64 KiB 的 UTF-8 文件，最多保留 30 个版本。任务内容以明文保存在本机 SQLite 中，请勿导入密钥或敏感数据。
 
 ## 核心引擎
 
 ![桌面端通过本机管道与 relayd 通信，relayd 检查副本并把版本和复核依据存入 SQLite。虚线框标出尚未接入的能力](.github/assets/engine.svg)
 
-**每条结论都对应一个版本。** Electron、React 和 TypeScript 构建的桌面端展示差异与报告。Python 服务 `relayd` 保存每版快照，并在提交新版时清空旧的复核依据。即使 A1 的阻塞项已经复核，验收 A2 前仍需根据新内容重新确认。
-
-### AI 接力将如何工作
-
-以修复导出功能为例，下面是规划中的群聊流程。
-
-> **你** · @开发者 请修复导出空列表时的崩溃，保留 CSV 表头，修好后交给 @审查者。
-
-开发者提交 A1 和测试结果。审查者在独立的只读会话中发现，导出已不再崩溃，但表头丢失。Relay 将这条阻塞项交回开发者。开发者提交 A2 后，审查者在新的只读会话中复核表头和回归测试，最后由你验收。
-
-调度策略负责提出下一步。编排内核核对角色权限、版本与预算后，才由适配器调用外部工具。开发者不能自行关闭自己的阻塞项。
+**每条结论都对应一个版本。** Electron、React 和 TypeScript 构建的桌面端通过受限 IPC 与 Python 后台服务 `relayd` 通信。SQLite（WAL 模式）保存任务、Agent 连接、角色配置、群聊消息与执行状态；API Key 独立保存在系统安全存储中。开发者不能自行核销审查阻塞项，评审类角色即使在覆盖提示词模式下仍强制保留结构化 JSON 结论约束。
 
 | 策略 | 如何决定下一步 | 接入计划 |
 | :--- | :--- | :--- |
-| **Goal** | 按验收目标和未解决的问题决定返修、复核或结束 | 优先支持修复闭环和单次审查 |
+| **Goal** | 按验收目标和未解决的问题决定返修、复核或结束 | 一期核心（单轮真实闭环已验证） |
 | **Team** | 由负责人分派任务、汇总成员结果 | 后续扩展 |
 | **Workflow** | 按预设步骤、条件和依赖推进 | 后续扩展 |
 | **Handoff** | 由当前角色选择下一位接手者 | 后续扩展 |
 
 ## 从源码构建
 
-以下步骤适用于 Apple Silicon Mac。请使用 [Downloads](#downloads) 中的源码，解压后在包含 `Makefile` 的目录打开终端。预览版对应 [PR #11](https://github.com/kevinvv03/Relay/pull/11) 的提交 `42d4caf`。
-
-准备好 Xcode Command Line Tools、Node.js 24.x、pnpm 10.34.5 和 uv 0.12.7。打包需要 uv 安装的可迁移 Python 3.12。首次安装依赖和下载 Electron 需要联网。
+以下步骤适用于 Apple Silicon Mac。准备好 Xcode Command Line Tools、Node.js 24.x、pnpm 10.34.5 和 uv 0.12.7。打包需要 uv 安装的可迁移 Python 3.12。首次安装依赖和下载 Electron 需要联网。
 
 ```sh
 uv python install 3.12
@@ -90,7 +99,7 @@ make package-macos
 open build/Relay.app
 ```
 
-如需生成分发文件，退出应用后运行 `make archive-macos`。脚本会验证应用并运行桌面测试，成功后在 `build/` 下生成 `Relay-0.1.0-arm64.zip` 和对应的 `.sha256` 文件。本地构建使用临时签名，未经 Apple 公证。
+如需生成分发压缩包，退出应用后运行 `make archive-macos`。脚本会验证应用并运行桌面端回归测试，成功后在 `build/` 下生成 `Relay-0.1.0-arm64.zip` 和对应的 `.sha256` 文件。本地构建使用临时签名，未经 Apple 公证。
 
 ## 反馈与贡献
 
