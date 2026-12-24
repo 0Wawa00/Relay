@@ -105,7 +105,7 @@ export function AgentsPanel({
 
       {detected.length > 0 && (
         <div className="detected-list">
-          <small>本机检测结果</small>
+          <small>本机检测结果（同时覆盖桌面原生应用与 CLI）</small>
           {detected.map((item) => {
             const exists = agents.some((a) => a.kind === item.kind);
             return (
@@ -113,6 +113,9 @@ export function AgentsPanel({
                 <div>
                   <div className="row">
                     <b>{item.name}</b>
+                    <span className="pill">
+                      {item.mode === "native" ? "原生应用" : "CLI"}
+                    </span>
                     <AgentStatusBadge status={item.status} />
                   </div>
                   <small>{item.detail}</small>
@@ -127,7 +130,7 @@ export function AgentsPanel({
                     })
                   }
                 >
-                  {exists ? "已添加" : item.found ? "一键接入" : "未安装"}
+                  {exists ? "已接入" : item.found ? "确认接入" : "未检测到"}
                 </button>
               </div>
             );
@@ -145,14 +148,22 @@ export function AgentsPanel({
               onChange={(e) => {
                 const next = e.target.value as AgentKind;
                 setKind(next);
-                if (next === "codex_cli") setEndpoint("codex");
+                if (next === "codex_desktop")
+                  setEndpoint("~/.codex/app-server-control/app-server-control.sock");
+                else if (next === "codex_cli") setEndpoint("codex");
+                else if (next === "antigravity_desktop")
+                  setEndpoint("/Applications/Antigravity.app");
                 else if (next === "antigravity_cli") setEndpoint("agy");
                 else setEndpoint("https://api.openai.com/v1");
               }}
             >
-              <option value="openai_compat">OpenAI 兼容 API</option>
+              <option value="codex_desktop">Codex 原生应用（App Server）</option>
               <option value="codex_cli">Codex CLI</option>
+              <option value="antigravity_desktop">
+                Antigravity 原生应用（Sidecar）
+              </option>
               <option value="antigravity_cli">Antigravity CLI (agy)</option>
+              <option value="openai_compat">OpenAI 兼容 API</option>
             </select>
           </label>
           <label>
@@ -165,16 +176,26 @@ export function AgentsPanel({
             />
           </label>
           <label>
-            {kind === "openai_compat" ? "Base URL" : "CLI 路径或命令"}
+            {kind === "openai_compat"
+              ? "Base URL"
+              : kind === "codex_desktop"
+                ? "App Server 套接字路径"
+                : kind === "antigravity_desktop"
+                  ? "应用路径（.app）"
+                  : "CLI 路径或命令"}
             <input
               aria-label="连接地址"
               value={endpoint}
               placeholder={
                 kind === "openai_compat"
                   ? "https://api.openai.com/v1"
-                  : kind === "codex_cli"
-                    ? "codex"
-                    : "agy"
+                  : kind === "codex_desktop"
+                    ? "~/.codex/app-server-control/app-server-control.sock"
+                    : kind === "codex_cli"
+                      ? "codex"
+                      : kind === "antigravity_desktop"
+                        ? "/Applications/Antigravity.app"
+                        : "agy"
               }
               onChange={(e) => setEndpoint(e.target.value)}
             />
@@ -222,8 +243,8 @@ export function AgentsPanel({
       <div className="agent-list">
         {agents.length === 0 ? (
           <small className="empty-hint">
-            尚未配置 Agent 连接。点击「检测本机 Agent」可快速接入 Codex CLI
-            或 Antigravity CLI（agy），也可添加 OpenAI 兼容 API。
+            尚未配置 Agent 连接。点击「检测本机 Agent」可自动发现本机的
+            Codex / Antigravity 原生应用与 CLI，也可添加 OpenAI 兼容 API。
           </small>
         ) : (
           agents.map((agent) => (

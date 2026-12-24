@@ -43,7 +43,12 @@ export type Task = Row &
     };
     events: { actor: string; at: string; version: number; message: string }[];
   };
-export type AgentKind = "codex_cli" | "antigravity_cli" | "openai_compat";
+export type AgentKind =
+  | "codex_desktop"
+  | "codex_cli"
+  | "antigravity_desktop"
+  | "antigravity_cli"
+  | "openai_compat";
 export type AgentStatus =
   | "available"
   | "needs_login"
@@ -55,7 +60,9 @@ export type PromptMode = "default" | "append" | "override";
 export type RoleAccessMode = "read_only" | "workspace_write";
 
 export const agentKindLabels: Record<AgentKind, string> = {
+  codex_desktop: "Codex 原生应用",
   codex_cli: "Codex CLI",
+  antigravity_desktop: "Antigravity 原生应用",
   antigravity_cli: "Antigravity CLI",
   openai_compat: "OpenAI 兼容 API",
 };
@@ -105,6 +112,7 @@ export type RoleSpec = {
 
 export type DetectedAgent = {
   kind: AgentKind;
+  mode?: "native" | "cli";
   name: string;
   endpoint: string;
   model: string;

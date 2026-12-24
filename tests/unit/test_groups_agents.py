@@ -18,7 +18,12 @@ from relayd.groups import group_dispatch
 def test_detect_local_agents_shape() -> None:
     detected = detect_local_agents()
     kinds = {item["kind"] for item in detected}
-    assert {"codex_cli", "antigravity_cli"} <= kinds
+    assert {
+        "codex_desktop",
+        "codex_cli",
+        "antigravity_desktop",
+        "antigravity_cli",
+    } <= kinds
     assert "claude_cli" not in kinds
     for item in detected:
         assert item["status"] in (

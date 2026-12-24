@@ -20,6 +20,7 @@ from typing import Any
 
 from .agents import cli_env, resolve_cli
 from .groups import get_group
+from .native_codex import resolve_codex_socket, run_codex_desktop_turn
 from .roles import build_execution_prompt, resolve_role
 from .workspace import text
 
@@ -588,6 +589,26 @@ def _execute_member(
 ) -> tuple[bool, str, str]:
     agent = _load_agent_for_member(data, str(member["agentId"]))
     kind = agent["kind"]
+    if kind == "codex_desktop":
+        sock = resolve_codex_socket(agent["endpoint"])
+        if not sock:
+            return False, "", f"未找到 Codex 原生控制套接字：{agent['endpoint']}"
+        ok, reply, err, _thread_id = run_codex_desktop_turn(
+            socket_path=sock,
+            workspace_path=workspace_path,
+            prompt=f"{system_prompt}\n\n{prompt}",
+            read_only=read_only,
+            ephemeral=ephemeral,
+            thread_title=f"Relay · {member.get('displayName', '成员')}",
+            is_cancelled=lambda: _is_cancelled(run_id),
+        )
+        return ok, reply, err
+    if kind == "antigravity_desktop":
+        return (
+            False,
+            "",
+            "Antigravity 原生应用尚未从项目内 Sidecar 注入会话地址（ANTIGRAVITY_LS_ADDRESS）。请使用 Antigravity CLI 或 Codex 原生应用/CLI。",
+        )
     if kind == "codex_cli":
         binary = resolve_cli(kind, agent["endpoint"])
         if not binary:
