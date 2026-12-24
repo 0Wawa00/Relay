@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import plistlib
 import shutil
 import sqlite3
 import subprocess
@@ -15,11 +16,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .native_codex import probe_codex_desktop
 from .workspace import text
 
 Data = dict[str, Any]
 
-VALID_KINDS = ("codex_cli", "antigravity_cli", "openai_compat")
+VALID_KINDS = (
+    "codex_desktop",
+    "codex_cli",
+    "antigravity_desktop",
+    "antigravity_cli",
+    "openai_compat",
+)
 VALID_STATUSES = ("available", "needs_login", "unavailable", "unverified", "error")
 
 
@@ -129,8 +137,59 @@ def _probe_antigravity(binary: str) -> tuple[str, str]:
     return "available", f"{version_line} · 已检测到 agy CLI"
 
 
+def _probe_antigravity_desktop(configured: str = "") -> tuple[str, str, str]:
+    app_path = (
+        Path(configured.strip()).expanduser()
+        if configured and configured.strip()
+        else Path("/Applications/Antigravity.app")
+    )
+    if not app_path.exists():
+        return (
+            "unavailable",
+            "未在 /Applications 中检测到 Antigravity.app",
+            str(app_path),
+        )
+    version = ""
+    plist_path = app_path / "Contents/Info.plist"
+    if plist_path.is_file():
+        try:
+            info = plistlib.loads(plist_path.read_bytes())
+            version = str(info.get("CFBundleShortVersionString", "")).strip()
+        except (OSError, ValueError):
+            version = ""
+    agentapi = Path.home() / ".gemini/antigravity/bin/agentapi"
+    ver_label = f"Antigravity {version}" if version else "Antigravity.app"
+    if os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip():
+        return (
+            "available",
+            f"{ver_label} · 已检测到 Sidecar 会话地址，可直连原窗口",
+            str(app_path),
+        )
+    api_note = "已找到 agentapi" if agentapi.is_file() else "未找到 agentapi"
+    return (
+        "needs_login",
+        f"{ver_label} 已安装（{api_note}）· 需由 Antigravity 项目 Sidecar 提供会话地址才能接管原窗口",
+        str(app_path),
+    )
+
+
 def detect_local_agents() -> list[Data]:
     results: list[Data] = []
+
+    cx_desk_status, cx_desk_detail, cx_desk_path = probe_codex_desktop()
+    results.append(
+        {
+            "kind": "codex_desktop",
+            "mode": "native",
+            "name": "Codex 原生应用",
+            "endpoint": cx_desk_path,
+            "model": "",
+            "status": cx_desk_status,
+            "detail": cx_desk_detail,
+            "found": cx_desk_status == "available",
+        }
+    )
+
     codex = resolve_cli("codex_cli")
     if codex:
         status, detail = _probe_codex(codex)
@@ -139,12 +198,27 @@ def detect_local_agents() -> list[Data]:
     results.append(
         {
             "kind": "codex_cli",
+            "mode": "cli",
             "name": "Codex CLI",
             "endpoint": codex or "codex",
             "model": "",
             "status": status,
             "detail": detail,
             "found": bool(codex),
+        }
+    )
+
+    ag_desk_status, ag_desk_detail, ag_desk_path = _probe_antigravity_desktop()
+    results.append(
+        {
+            "kind": "antigravity_desktop",
+            "mode": "native",
+            "name": "Antigravity 原生应用",
+            "endpoint": ag_desk_path,
+            "model": "",
+            "status": ag_desk_status,
+            "detail": ag_desk_detail,
+            "found": ag_desk_status != "unavailable",
         }
     )
 
@@ -159,6 +233,7 @@ def detect_local_agents() -> list[Data]:
     results.append(
         {
             "kind": "antigravity_cli",
+            "mode": "cli",
             "name": "Antigravity CLI",
             "endpoint": agy or "agy",
             "model": "",
@@ -176,6 +251,12 @@ def _normalize_endpoint(kind: str, raw: str) -> str:
         if not value.startswith(("http://", "https://")):
             raise ValueError("API 地址必须以 http:// 或 https:// 开头")
         return value.rstrip("/")
+    if kind == "codex_desktop":
+        return value or str(
+            Path.home() / ".codex/app-server-control/app-server-control.sock"
+        )
+    if kind == "antigravity_desktop":
+        return value or "/Applications/Antigravity.app"
     return value or ("codex" if kind == "codex_cli" else "agy")
 
 
@@ -218,8 +299,12 @@ def save_agent(data: Path, params: Data) -> Data:
     agent_id = str(params.get("id", "")).strip() or uuid.uuid4().hex
     now = _now()
 
-    # Probe local CLI status immediately without calling any model.
-    if kind == "codex_cli":
+    # Probe local CLI or native desktop app status without calling any model.
+    if kind == "codex_desktop":
+        status, detail, endpoint = probe_codex_desktop(endpoint)
+    elif kind == "antigravity_desktop":
+        status, detail, endpoint = _probe_antigravity_desktop(endpoint)
+    elif kind == "codex_cli":
         binary = resolve_cli(kind, endpoint)
         if binary:
             endpoint = binary
@@ -357,7 +442,11 @@ def test_agent(data: Path, params: Data) -> Data:
     kind = agent["kind"]
     endpoint = agent["endpoint"]
 
-    if kind == "codex_cli":
+    if kind == "codex_desktop":
+        status, detail, _ = probe_codex_desktop(endpoint)
+    elif kind == "antigravity_desktop":
+        status, detail, _ = _probe_antigravity_desktop(endpoint)
+    elif kind == "codex_cli":
         binary = resolve_cli(kind, endpoint)
         if not binary:
             status, detail = "unavailable", f"未找到可执行文件：{endpoint}"
