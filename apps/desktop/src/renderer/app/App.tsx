@@ -864,6 +864,18 @@ export function App() {
                   setDetected(res.detected);
                 })
               }
+              onStartCodexDaemon={() =>
+                attempt(async () => {
+                  const started = await window.relay.startCodexDaemon();
+                  const res = await window.relay.detectAgents();
+                  setDetected(res.detected);
+                  notify(
+                    started.probe.status === "available"
+                      ? "Codex 官方托管 Daemon 已启动并通过握手"
+                      : started.probe.detail,
+                  );
+                })
+              }
               onSave={(params: {
                 name: string;
                 kind: AgentKind;

@@ -110,6 +110,19 @@ export type RoleSpec = {
   updatedAt?: string;
 };
 
+export type AgentDiagnostics = {
+  appInstalled?: boolean;
+  appPath?: string;
+  appVersion?: string;
+  appRunning?: boolean;
+  socketPath?: string;
+  socketState?: "present" | "dangling" | "missing";
+  daemonStatus?: string;
+  daemonVersion?: string;
+  handshakeOk?: boolean;
+  canStartDaemon?: boolean;
+};
+
 export type DetectedAgent = {
   kind: AgentKind;
   mode?: "native" | "cli";
@@ -119,6 +132,7 @@ export type DetectedAgent = {
   status: AgentStatus;
   detail: string;
   found: boolean;
+  diagnostics?: AgentDiagnostics;
 };
 
 export type AgentConnection = {
@@ -236,6 +250,14 @@ declare global {
       }): Promise<{ agent: AgentConnection }>;
       removeAgent(id: string): Promise<{ removed: boolean; id: string }>;
       testAgent(id: string): Promise<{ agent: AgentConnection }>;
+      startCodexDaemon(): Promise<{
+        probe: {
+          status: AgentStatus;
+          detail: string;
+          endpoint: string;
+          diagnostics: AgentDiagnostics;
+        };
+      }>;
       listRoles(): Promise<{ roles: RoleSpec[] }>;
       configureRole(params: {
         id: string;
