@@ -24,7 +24,6 @@ import {
   Settings2,
   ShieldCheck,
   Square,
-  Trash2,
   Undo2,
   Users,
   X,
@@ -32,12 +31,11 @@ import {
 } from "lucide-react";
 import { Composer } from "./Composer";
 import { CapabilityPanel } from "./Capabilities";
-import { AgentsPanel, AgentStatusBadge } from "./AgentsPanel";
+import { AgentsPanel } from "./AgentsPanel";
+import { GroupChat } from "./GroupChat";
 import { GroupEditor } from "./GroupModal";
 import {
-  agentKindLabels,
   handoff,
-  roleLabels,
   states,
   type AgentConnection,
   type AgentKind,
@@ -426,70 +424,14 @@ export function App() {
           </div>
         </header>
         {activeGroup ? (
-          <div className="group-view scroll">
-            <div className="intro">
-              <div className="heading">
-                <h2>{activeGroup.name}</h2>
-                <span className="badge pending">
-                  <Users size={12} />
-                  {activeGroup.members.length} 名成员
-                </span>
-              </div>
-              {activeGroup.description && <p>{activeGroup.description}</p>}
-              <div className="actions">
-                <button disabled={busy} onClick={() => open("group-edit")}>
-                  <Pencil size={14} />
-                  编辑成员与角色
-                </button>
-                <button disabled={busy} onClick={() => open("agents")}>
-                  <Settings2 size={14} />
-                  管理 Agent 连接
-                </button>
-                <button
-                  className="danger"
-                  disabled={busy}
-                  onClick={() => open("group-remove")}
-                >
-                  <Trash2 size={14} />
-                  删除群聊
-                </button>
-              </div>
-            </div>
-            <div className="group-body">
-              <section className="group-meta">
-                <b>关联项目目录</b>
-                <p>
-                  {activeGroup.workspacePath
-                    ? activeGroup.workspacePath
-                    : "未绑定项目目录（编辑群聊可选择隔离测试项目目录）"}
-                </p>
-              </section>
-              <section>
-                <b>群内 AI 成员</b>
-                <div className="group-member-grid">
-                  {activeGroup.members.map((m) => (
-                    <article className="member-card" key={m.id}>
-                      <div className="row">
-                        <b>@{m.displayName}</b>
-                        <span className="pill">{roleLabels[m.role]}</span>
-                      </div>
-                      <div className="row">
-                        <small>
-                          {m.agentName}
-                          {m.agentKind
-                            ? ` · ${agentKindLabels[m.agentKind]}`
-                            : ""}
-                          {m.agentModel ? ` · ${m.agentModel}` : ""}
-                        </small>
-                        <AgentStatusBadge status={m.agentStatus} />
-                      </div>
-                      {m.agentDetail && <small>{m.agentDetail}</small>}
-                    </article>
-                  ))}
-                </div>
-              </section>
-            </div>
-          </div>
+          <GroupChat
+            group={activeGroup}
+            busy={busy}
+            onEdit={() => open("group-edit")}
+            onManageAgents={() => open("agents")}
+            onDelete={() => open("group-remove")}
+            onNotify={notify}
+          />
         ) : !task ? (
           <Composer create={create} ready={ready} busy={busy} />
         ) : (

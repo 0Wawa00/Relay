@@ -28,4 +28,14 @@ contextBridge.exposeInMainWorld("relay", {
     ipcRenderer.invoke("relay", "group.update", params),
   removeGroup: (id: string) =>
     ipcRenderer.invoke("relay", "group.remove", { id }),
+  chatState: (groupId: string) =>
+    ipcRenderer.invoke("relay", "chat.state", { groupId }),
+  chatSend: (params: unknown) =>
+    ipcRenderer.invoke("relay", "chat.send", params),
+  chatStop: (runId: string) =>
+    ipcRenderer.invoke("relay", "chat.stop", { runId }),
+  chatPause: (runId: string) =>
+    ipcRenderer.invoke("relay", "chat.pause", { runId }),
+  chatAccept: (runId: string) =>
+    ipcRenderer.invoke("relay", "chat.accept", { runId }),
 });

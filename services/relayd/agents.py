@@ -94,6 +94,7 @@ def _run_probe(cmd: list[str], timeout: float = 10.0) -> tuple[int, str]:
     try:
         proc = subprocess.run(
             cmd,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=timeout,

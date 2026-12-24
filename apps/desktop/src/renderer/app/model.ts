@@ -123,6 +123,48 @@ export type GroupMember = {
   agentDetail: string;
 };
 
+export type ChatMode = "chat" | "repair_review" | "review_once";
+
+export type GroupMessage = {
+  id: string;
+  groupId: string;
+  senderKind: "user" | "agent" | "system";
+  memberId: string;
+  memberName: string;
+  role: string;
+  content: string;
+  status: "sent" | "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  runId: string;
+  mode: ChatMode;
+  verdict: "" | "approved" | "changes_required" | "needs_info";
+  diffText: string;
+  error: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GroupRun = {
+  id: string;
+  groupId: string;
+  controlEpoch: number;
+  state:
+    | "running"
+    | "paused"
+    | "stopped"
+    | "awaiting_accept"
+    | "accepted"
+    | "failed";
+  mode: ChatMode;
+  requirement: string;
+  round: number;
+  maxRounds: number;
+  activeMemberId: string;
+  latestDiff: string;
+  latestVerdict: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type Group = {
   id: string;
   name: string;
@@ -174,6 +216,23 @@ declare global {
         members: GroupMemberDraft[];
       }): Promise<{ group: Group }>;
       removeGroup(id: string): Promise<{ removed: boolean; id: string }>;
+      chatState(groupId: string): Promise<{
+        group: Group;
+        messages: GroupMessage[];
+        activeRun: GroupRun | null;
+      }>;
+      chatSend(params: {
+        groupId: string;
+        content: string;
+        mode: ChatMode;
+      }): Promise<{
+        message: GroupMessage;
+        run: GroupRun | null;
+        targets: string[];
+      }>;
+      chatStop(runId: string): Promise<{ run: GroupRun }>;
+      chatPause(runId: string): Promise<{ run: GroupRun }>;
+      chatAccept(runId: string): Promise<{ run: GroupRun }>;
     };
   }
 }

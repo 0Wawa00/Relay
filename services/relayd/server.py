@@ -10,6 +10,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from relayd.agents import agent_dispatch
+from relayd.chat import chat_dispatch
 from relayd.groups import group_dispatch
 from relayd.workspace import workspace
 
@@ -21,6 +22,8 @@ def dispatch(data: Path, method: str, params: dict[str, Any]) -> dict[str, Any]:
         return agent_dispatch(data, method, params)
     if method.startswith("group."):
         return group_dispatch(data, method, params)
+    if method.startswith("chat."):
+        return chat_dispatch(data, method, params)
     return workspace(data, method, params)
 
 
