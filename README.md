@@ -1,91 +1,97 @@
+<p align="center">
+  <img src=".github/assets/relay.png" width="92" height="92" alt="Relay">
+</p>
+
 # Relay — Different Agents. One Continuous Workflow.
 ## 让 AI 自由接力，让工作持续向前。
 
+<p align="center">
+  <a href="#downloads"><strong>Downloads</strong></a> ·
+  <a href="#快速体验">快速体验</a> ·
+  <a href="#核心引擎">核心引擎</a> ·
+  <a href="#从源码构建">从源码构建</a> ·
+  <a href="https://github.com/kevinvv03/Relay/issues">反馈问题</a>
+</p>
+
 Relay 是一款面向研发者的 AI 群聊协作产品。用户可以接入已有的 Code Agent 或大模型 API，为 AI 成员分配角色，通过群聊、@ 和自主交接完成复杂研发任务，并通过手机远程管理电脑上的 AI 工作。
 
-> **开发进度** · [工程初始化 PR #1](https://github.com/kevinvv03/Relay/pull/1) 提供桌面渲染和后台命令行的冒烟测试。首版计划先支持两个 Code Agent 自主完成修复与审查，后续再扩展到自定义群聊角色、手机远程管理和大模型 API 接入。
+> **当前进度 · 0.1.0 本地预览版**
+> 现在可以离线检查文件副本、比较版本、跟踪阻塞项并导出验收结果。上面描述的 AI 群聊、自主交接和手机远程管理仍在规划中。体验示例无需 API 密钥。
 
-## 一次修复如何接力
+## Downloads
 
-假设你把 Antigravity 设为开发者，把 Codex 设为审查者。在群里发一条消息：
+登录有仓库访问权限的 GitHub 账号后，按系统选择下载。当前提供 [桌面预览版源码](https://github.com/kevinvv03/Relay/tree/42d4caf341e195d2ef79c650c1a1a90ead41b4c0)，[Releases](https://github.com/kevinvv03/Relay/releases) 暂无预编译安装包。
 
-> **你** · @Antigravity 请修复导出空列表时的崩溃，修好后交给 @Codex 审查。
+| 系统 | 下载 | 桌面端支持情况 |
+| :--- | :--- | :--- |
+| macOS · Apple Silicon（M 系列） | [下载源码 ZIP][zip] | 已验证，可[在本机构建并运行](#从源码构建) |
+| macOS · Intel | [下载源码 ZIP][zip] | 暂不支持 Intel 打包 |
+| Windows | [下载源码 ZIP][zip] | 仅供查阅，暂无 Windows 构建流程 |
+| Linux | [下载源码 tar.gz][tar] | 可运行离线工程检查，暂无桌面安装包 |
 
-在这次任务的授权范围内，两位成员可以自主交接，无需你在两个工具之间转发消息。
+[zip]: https://github.com/kevinvv03/Relay/archive/42d4caf341e195d2ef79c650c1a1a90ead41b4c0.zip
+[tar]: https://github.com/kevinvv03/Relay/archive/42d4caf341e195d2ef79c650c1a1a90ead41b4c0.tar.gz
 
-1. **修复** · Antigravity 在原开发会话中修改代码，提交版本 A1 和测试结果。
-2. **审查** · Codex 在独立的只读会话中检查 A1，发现空列表不再崩溃，但导出的文件缺少表头。
-3. **返修** · Relay 将这条阻塞问题送回原开发会话。Antigravity 提交 A2，补上表头和回归测试。
-4. **复核** · Codex 在新的只读会话中检查 A2，逐项核对旧问题并检查新增风险。阻塞项清零且必测证据齐全后，任务等待你验收。
+**如何选择 Mac 版本？** 打开苹果菜单 →「关于本机」。看到「芯片 Apple M…」请选择 Apple Silicon，看到「处理器 Intel…」请选择 Intel。
 
-如果只想了解风险，可以选择**只审一次**。审查报告交给你后，流程就结束，不会自动安排修改。
+## 快速体验
 
-## 核心技术架构
+启动 Relay 后，试着整理一份 JSON 配置，看看每次改动如何影响检查结果。
 
-下图展示目标架构。实线表示首版计划，虚线表示后续扩展。
+1. 在 **新建任务** 中选择 **修复并审查**，点击 **填入示例** → **开始接力**。
+2. 打开 **版本差异**，对比原始副本 A1 和整理后的 A2。示例的两条建议分别对应行尾空白和文件末尾缺少换行。
+3. 在 **检查报告** 确认 A2 没有遗留问题，点击 **验收 A2**，再将结果导出到新文件。原文件保持不变。
 
-```mermaid
-flowchart TD
-    UI["桌面端 · Electron + React + TypeScript"]
-    M["手机端 · 查看进度与审批"] -.-> K
-    UI <-->|本机 IPC| K
-    subgraph D["relayd · Python 3.12 + asyncio"]
-        K["编排内核 · 校验权限、版本和预算"]
-        P["调度策略 · 提议下一步"]
-        A["宿主适配器 · 执行与回报"]
-        K -->|任务状态| P
-        P -->|动作提案| K
-        K -->|授权动作| A
-        A -->|执行结果| K
-    end
-    K <--> S["SQLite · 状态与事件"]
-    K --> F["文件系统 · 版本快照与证据"]
-    A <--> C["Antigravity · 开发会话"]
-    A <--> R["Codex · 只读审查"]
-    A -.-> L["大模型 API · 群聊成员"]
-```
+![Relay 工作区中，settings.json 从 A1 的两条建议到 A2 的零条建议，等待用户验收](.github/assets/workspace.png)
 
-桌面端通过群聊展示任务进度。用户可以用 @ 点名成员，也可以让成员按角色自主交接。手机配对后，用户可以远程审批或暂停任务，代码和执行环境仍留在电脑上。独立后台 `relayd` 持有任务状态，即使窗口关闭，也能继续处理交接。只有适配器与外部工具通信。
+| 你想做什么 | 选择的模式 | Relay 会做什么 |
+| :--- | :--- | :--- |
+| 只了解风险 | **只审一次** | 检查原始副本并生成报告，保留原文 |
+| 修改后再确认 | **修复并审查** | 自动补齐末尾换行、清理 TXT 和 JSON 的行尾空白。其他问题可手动修改后提交新版 |
 
-### 四种调度策略
+本地规则可以识别 Python 语法错误、JSON 格式问题和合并冲突标记，不会执行导入的代码。每个任务支持一个不超过 64 KiB 的 UTF-8 文件，最多保留 30 个版本。任务内容以明文保存在本机 SQLite 中，请勿导入密钥或敏感数据。
 
-| 策略 | 决定下一步的依据 | 首版范围 |
-| --- | --- | --- |
-| **Goal** | 目标是否达成、还有哪些阻塞项 | 计划支持修复闭环和单次审查 |
-| **Team** | 负责人如何分派工作、汇总成员结果 | 预留接口 |
-| **Workflow** | 预先定义的步骤、条件和依赖 | 预留接口 |
-| **Handoff** | 当前角色何时将任务交给下一位角色 | 预留接口 |
+## 核心引擎
 
-### 交接与恢复
+![桌面端通过本机管道与 relayd 通信，relayd 检查副本并把版本和复核依据存入 SQLite。虚线框标出尚未接入的能力](.github/assets/engine.svg)
 
-- **版本一致性** · 审查结果绑定具体快照。A1 的通过结论不能直接用于 A2。
-- **权限分离** · 开发者可以提交修复，阻塞项需要独立审查者复核。最终验收由用户决定。
-- **人工接管** · 用户接管时暂停自动派发。交还后重新核对工作区版本。如果无法确认外部工具是否已经写入，先核实结果再决定是否重试。
+**每条结论都对应一个版本。** Electron、React 和 TypeScript 构建的桌面端展示差异与报告。Python 服务 `relayd` 保存每版快照，并在提交新版时清空旧的复核依据。即使 A1 的阻塞项已经复核，验收 A2 前仍需根据新内容重新确认。
 
-## 快速开始
+### AI 接力将如何工作
 
-### 环境准备
+以修复导出功能为例，下面是规划中的群聊流程。
 
-已在 macOS Apple Silicon 上验证。请安装 Git、GitHub CLI、Make、Node.js 24.x、pnpm 10.34.5、Python 3.12 和 uv 0.12.7。使用有仓库访问权限的账号登录 GitHub CLI。
+> **你** · @开发者 请修复导出空列表时的崩溃，保留 CSV 表头，修好后交给 @审查者。
 
-### 运行工程检查
+开发者提交 A1 和测试结果。审查者在独立的只读会话中发现，导出已不再崩溃，但表头丢失。Relay 将这条阻塞项交回开发者。开发者提交 A2 后，审查者在新的只读会话中复核表头和回归测试，最后由你验收。
 
-以下命令在新目录中检出提供构建脚本的 [PR #1](https://github.com/kevinvv03/Relay/pull/1) 版本。
+调度策略负责提出下一步。编排内核核对角色权限、版本与预算后，才由适配器调用外部工具。开发者不能自行关闭自己的阻塞项。
+
+| 策略 | 如何决定下一步 | 接入计划 |
+| :--- | :--- | :--- |
+| **Goal** | 按验收目标和未解决的问题决定返修、复核或结束 | 优先支持修复闭环和单次审查 |
+| **Team** | 由负责人分派任务、汇总成员结果 | 后续扩展 |
+| **Workflow** | 按预设步骤、条件和依赖推进 | 后续扩展 |
+| **Handoff** | 由当前角色选择下一位接手者 | 后续扩展 |
+
+## 从源码构建
+
+以下步骤适用于 Apple Silicon Mac。请使用 [Downloads](#downloads) 中的源码，解压后在包含 `Makefile` 的目录打开终端。预览版对应 [PR #11](https://github.com/kevinvv03/Relay/pull/11) 的提交 `42d4caf`。
+
+准备好 Xcode Command Line Tools、Node.js 24.x、pnpm 10.34.5 和 uv 0.12.7。打包需要 uv 安装的可迁移 Python 3.12。首次安装依赖和下载 Electron 需要联网。
 
 ```sh
-gh repo clone kevinvv03/Relay relay-check
-cd relay-check
-gh pr checkout 1 --detach
+uv python install 3.12
+export PATH="$(dirname "$(uv python find --managed-python 3.12)"):$PATH"
 make doctor
 make bootstrap
 make check
-.venv/bin/relayd --version
+make package-macos
+open build/Relay.app
 ```
 
-`make doctor` 检查工具链和锁文件。`make bootstrap` 安装依赖，首次运行可能需要联网。安装完成后，`make check` 可离线执行静态检查、TypeScript 编译和两端冒烟测试，无需登录任何 Agent。
-
-预期结果为 pytest 和 Vitest 各通过一项测试，最后一条命令输出 `relayd 0.1.0`。
+如需生成分发文件，退出应用后运行 `make archive-macos`。脚本会验证应用并运行桌面测试，成功后在 `build/` 下生成 `Relay-0.1.0-arm64.zip` 和对应的 `.sha256` 文件。本地构建使用临时签名，未经 Apple 公证。
 
 ## 反馈与贡献
 
-遇到问题时，请在 [Issues](https://github.com/kevinvv03/Relay/issues) 中附上系统版本、复现步骤和脱敏后的错误信息。提交代码前请运行 `make check`，并在 PR 中说明改动范围和验证结果。
+请在 [Issues](https://github.com/kevinvv03/Relay/issues) 中附上系统版本、芯片类型、复现步骤和脱敏后的错误信息。提交代码前运行 `make check`，并在 [Pull Request](https://github.com/kevinvv03/Relay/pulls) 中说明改动范围与验证结果。
