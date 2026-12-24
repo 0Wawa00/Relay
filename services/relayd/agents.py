@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import plistlib
 import shutil
 import sqlite3
 import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 import uuid
@@ -161,8 +163,8 @@ def _probe_antigravity_desktop(configured: str = "") -> tuple[str, str, str]:
     ver_label = f"Antigravity {version}" if version else "Antigravity.app"
     if os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip():
         return (
-            "available",
-            f"{ver_label} · 已检测到 Sidecar 会话地址，可直连原窗口",
+            "needs_login",
+            f"{ver_label} · 检测到会话地址，原生 Sidecar 双向执行待接入",
             str(app_path),
         )
     api_note = "已找到 agentapi" if agentapi.is_file() else "未找到 agentapi"
@@ -171,6 +173,84 @@ def _probe_antigravity_desktop(configured: str = "") -> tuple[str, str, str]:
         f"{ver_label} 已安装（{api_note}）· 需由 Antigravity 项目 Sidecar 提供会话地址才能接管原窗口",
         str(app_path),
     )
+
+
+_ICON_CACHE: dict[str, str] = {}
+
+
+def extract_app_icon_data_url(app_path: Path | None) -> str:
+    """Extract a 64px PNG data URL from a macOS .app bundle icon using sips."""
+    if not app_path or not app_path.exists():
+        return ""
+    key = str(app_path)
+    if key in _ICON_CACHE:
+        return _ICON_CACHE[key]
+    plist_path = app_path / "Contents/Info.plist"
+    if not plist_path.is_file():
+        _ICON_CACHE[key] = ""
+        return ""
+    try:
+        info = plistlib.loads(plist_path.read_bytes())
+        icon_name = str(info.get("CFBundleIconFile", "")).strip()
+        if not icon_name:
+            _ICON_CACHE[key] = ""
+            return ""
+        if not icon_name.endswith(".icns"):
+            icon_name += ".icns"
+        icns = app_path / "Contents/Resources" / icon_name
+        if not icns.is_file():
+            _ICON_CACHE[key] = ""
+            return ""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "icon.png"
+            proc = subprocess.run(
+                [
+                    "sips",
+                    "-s",
+                    "format",
+                    "png",
+                    "-z",
+                    "64",
+                    "64",
+                    str(icns),
+                    "--out",
+                    str(out),
+                ],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=5.0,
+                check=False,
+            )
+            if proc.returncode != 0 or not out.is_file():
+                _ICON_CACHE[key] = ""
+                return ""
+            encoded = base64.b64encode(out.read_bytes()).decode("ascii")
+            url = f"data:image/png;base64,{encoded}"
+            _ICON_CACHE[key] = url
+            return url
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        _ICON_CACHE[key] = ""
+        return ""
+
+
+def _icon_for_kind(kind: str) -> str:
+    if kind in ("codex_desktop", "codex_cli"):
+        for candidate in (
+            Path("/Applications/ChatGPT.app"),
+            Path("/Applications/Codex.app"),
+            Path.home() / "Applications/ChatGPT.app",
+            Path.home() / "Applications/Codex.app",
+        ):
+            if candidate.exists():
+                return extract_app_icon_data_url(candidate)
+    if kind in ("antigravity_desktop", "antigravity_cli"):
+        for candidate in (
+            Path("/Applications/Antigravity.app"),
+            Path.home() / "Applications/Antigravity.app",
+        ):
+            if candidate.exists():
+                return extract_app_icon_data_url(candidate)
+    return ""
 
 
 def detect_local_agents() -> list[Data]:
@@ -188,6 +268,7 @@ def detect_local_agents() -> list[Data]:
             "detail": cx_info["detail"],
             "found": cx_info["status"] == "available"
             or bool(cx_info["diagnostics"].get("appInstalled")),
+            "iconDataUrl": _icon_for_kind("codex_desktop"),
             "diagnostics": cx_info["diagnostics"],
         }
     )
@@ -196,7 +277,7 @@ def detect_local_agents() -> list[Data]:
     if codex:
         status, detail = _probe_codex(codex)
     else:
-        status, detail = "unavailable", "未在本机 PATH 中找到 codex CLI"
+        status, detail = "unavailable", "未在 PATH 找到 codex"
     results.append(
         {
             "kind": "codex_cli",
@@ -207,6 +288,7 @@ def detect_local_agents() -> list[Data]:
             "status": status,
             "detail": detail,
             "found": bool(codex),
+            "iconDataUrl": _icon_for_kind("codex_cli"),
         }
     )
 
@@ -221,6 +303,7 @@ def detect_local_agents() -> list[Data]:
             "status": ag_desk_status,
             "detail": ag_desk_detail,
             "found": ag_desk_status != "unavailable",
+            "iconDataUrl": _icon_for_kind("antigravity_desktop"),
         }
     )
 
@@ -228,10 +311,7 @@ def detect_local_agents() -> list[Data]:
     if agy:
         status, detail = _probe_antigravity(agy)
     else:
-        status, detail = (
-            "unavailable",
-            "未在本机 PATH 中找到 Antigravity CLI（agy），请安装并登录 agy 或手动填写路径",
-        )
+        status, detail = "unavailable", "未在 PATH 找到 agy"
     results.append(
         {
             "kind": "antigravity_cli",
@@ -242,6 +322,7 @@ def detect_local_agents() -> list[Data]:
             "status": status,
             "detail": detail,
             "found": bool(agy),
+            "iconDataUrl": _icon_for_kind("antigravity_cli"),
         }
     )
     return results
@@ -274,6 +355,7 @@ def _row_to_agent(row: tuple[Any, ...]) -> Data:
         "detail": row[7],
         "checkedAt": row[8],
         "createdAt": row[9],
+        "iconDataUrl": _icon_for_kind(row[2]),
     }
 
 

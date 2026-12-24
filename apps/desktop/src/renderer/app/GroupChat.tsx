@@ -216,13 +216,10 @@ export function GroupChat({
         </div>
       </div>
 
-      <div className="feed scroll" ref={feedRef}>
+      <div className="chat-canvas scroll" ref={feedRef}>
         {messages.length === 0 ? (
           <div className="empty-chat">
-            <p>
-              在下方输入研发任务，可点击上方成员芯片快速 @ 点名。选择「修复并审查」
-              后，开发者完成改动会自动把代码差异快照交给独立只读审查者复核。
-            </p>
+            <small>暂无消息，点击上方成员可快速 @</small>
           </div>
         ) : (
           messages.map((msg) => (
@@ -231,37 +228,39 @@ export function GroupChat({
               className={
                 msg.senderKind === "system"
                   ? "chat-system"
-                  : "event chat-" + msg.senderKind
+                  : msg.senderKind === "user"
+                    ? "chat-row user"
+                    : "chat-row agent"
               }
             >
               {msg.senderKind === "system" ? (
                 <small>{msg.content}</small>
+              ) : msg.senderKind === "user" ? (
+                <div className="bubble user">
+                  <div className="chat-content">{msg.content}</div>
+                </div>
               ) : (
                 <>
                   <span
                     className={
                       "avatar " +
-                      (msg.senderKind === "user"
-                        ? "me"
-                        : msg.role === "reviewer"
-                          ? "review"
-                          : "format")
+                      (msg.role === "code_reviewer" ||
+                      msg.role === "reviewer" ||
+                      msg.role === "design_reviewer"
+                        ? "review"
+                        : "format")
                     }
                   >
-                    {msg.senderKind === "user"
-                      ? "我"
-                      : msg.memberName.slice(0, 1)}
+                    {msg.memberName.slice(0, 1)}
                   </span>
-                  <div className="chat-bubble-wrap">
-                    <div className="who">
-                      <b>
-                        {msg.senderKind === "user"
-                          ? "你"
-                          : `@${msg.memberName}`}
-                      </b>
+                  <div className="bubble agent">
+                    <div className="bubble-head">
+                      <b>@{msg.memberName}</b>
                       {msg.role && (
                         <span className="pill">
-                          {roleLabels[msg.role as keyof typeof roleLabels] ||
+                          {group.members.find((m) => m.id === msg.memberId)
+                            ?.roleName ||
+                            roleLabels[msg.role] ||
                             msg.role}
                         </span>
                       )}
@@ -285,7 +284,7 @@ export function GroupChat({
                       )}
                       {msg.status === "cancelled" && <small>已终止</small>}
                     </div>
-                    <div className="message chat-content">{msg.content}</div>
+                    <div className="chat-content">{msg.content}</div>
                     {msg.error && (
                       <div className="form-error">错误：{msg.error}</div>
                     )}
@@ -293,7 +292,7 @@ export function GroupChat({
                       <details className="diff-details">
                         <summary>
                           <Code2 size={13} />
-                          查看代码变更快照
+                          代码差异
                         </summary>
                         <pre>
                           {msg.diffText.split("\n").map((line, i) => (
@@ -322,43 +321,48 @@ export function GroupChat({
       </div>
 
       <footer className="chat-footer">
-        <div className="mode-row">
-          {(Object.keys(modeLabels) as ChatMode[]).map((m) => (
+        <div className="composer-card">
+          <div className="mode-row">
+            {(Object.keys(modeLabels) as ChatMode[]).map((m) => (
+              <button
+                type="button"
+                key={m}
+                className={mode === m ? "on" : ""}
+                onClick={() => setMode(m)}
+              >
+                {modeLabels[m]}
+              </button>
+            ))}
+          </div>
+          <div className="composer-input-row">
+            <textarea
+              rows={2}
+              aria-label="群聊消息"
+              placeholder="输入消息或 @成员…"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
             <button
-              type="button"
-              key={m}
-              className={mode === m ? "on" : ""}
-              onClick={() => setMode(m)}
-            >
-              {modeLabels[m]}
-            </button>
-          ))}
-        </div>
-        <div className="comment">
-          <textarea
-            rows={2}
-            aria-label="群聊消息"
-            placeholder="输入需求或 @成员 发起真实协作…"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                void send();
+              className="send-btn"
+              aria-label="发送消息"
+              disabled={
+                !input.trim() || sending || activeRun?.state === "running"
               }
-            }}
-          />
-          <button
-            aria-label="发送消息"
-            disabled={!input.trim() || sending || activeRun?.state === "running"}
-            onClick={() => void send()}
-          >
-            <ArrowUp size={17} />
-          </button>
+              onClick={() => void send()}
+            >
+              <ArrowUp size={17} />
+            </button>
+          </div>
         </div>
       </footer>
     </div>

@@ -149,3 +149,46 @@ def test_custom_role_crud_and_group_binding(tmp_path: Path) -> None:
         role_dispatch(tmp_path, "role.removeCustom", {"id": custom["id"]})["removed"]
         is True
     )
+
+
+def test_per_group_member_prompt_override_does_not_mutate_global(
+    tmp_path: Path,
+) -> None:
+    from relayd.chat import _member_role_spec
+
+    agent = agent_dispatch(
+        tmp_path,
+        "agent.save",
+        {
+            "id": "a1",
+            "name": "API",
+            "kind": "openai_compat",
+            "endpoint": "https://example.com/v1",
+            "model": "gpt-4.1-mini",
+        },
+    )["agent"]
+    group = group_dispatch(
+        tmp_path,
+        "group.create",
+        {
+            "name": "Scoped Prompt Group",
+            "members": [
+                {
+                    "displayName": "开发",
+                    "role": "developer",
+                    "agentId": agent["id"],
+                    "promptMode": "override",
+                    "promptText": "仅在本群聊中生效的专属指令",
+                }
+            ],
+        },
+    )["group"]
+    member = group["members"][0]
+    assert member["promptMode"] == "override"
+    assert _member_role_spec(tmp_path, member)["effectivePrompt"] == (
+        "仅在本群聊中生效的专属指令"
+    )
+    # Global role stays untouched at default
+    global_dev = resolve_role(tmp_path, "developer")
+    assert global_dev["promptMode"] == "default"
+    assert "仅在本群聊中生效的专属指令" not in global_dev["effectivePrompt"]
