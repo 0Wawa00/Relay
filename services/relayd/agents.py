@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .native_codex import probe_codex_desktop
+from .native_codex import inspect_codex_desktop, start_codex_daemon
 from .workspace import text
 
 Data = dict[str, Any]
@@ -176,17 +176,19 @@ def _probe_antigravity_desktop(configured: str = "") -> tuple[str, str, str]:
 def detect_local_agents() -> list[Data]:
     results: list[Data] = []
 
-    cx_desk_status, cx_desk_detail, cx_desk_path = probe_codex_desktop()
+    cx_info = inspect_codex_desktop()
     results.append(
         {
             "kind": "codex_desktop",
             "mode": "native",
             "name": "Codex 原生应用",
-            "endpoint": cx_desk_path,
+            "endpoint": cx_info["endpoint"],
             "model": "",
-            "status": cx_desk_status,
-            "detail": cx_desk_detail,
-            "found": cx_desk_status == "available",
+            "status": cx_info["status"],
+            "detail": cx_info["detail"],
+            "found": cx_info["status"] == "available"
+            or bool(cx_info["diagnostics"].get("appInstalled")),
+            "diagnostics": cx_info["diagnostics"],
         }
     )
 
@@ -301,7 +303,10 @@ def save_agent(data: Path, params: Data) -> Data:
 
     # Probe local CLI or native desktop app status without calling any model.
     if kind == "codex_desktop":
-        status, detail, endpoint = probe_codex_desktop(endpoint)
+        cx_info = inspect_codex_desktop(endpoint)
+        status = str(cx_info["status"])
+        detail = str(cx_info["detail"])
+        endpoint = str(cx_info["endpoint"])
     elif kind == "antigravity_desktop":
         status, detail, endpoint = _probe_antigravity_desktop(endpoint)
     elif kind == "codex_cli":
@@ -443,7 +448,9 @@ def test_agent(data: Path, params: Data) -> Data:
     endpoint = agent["endpoint"]
 
     if kind == "codex_desktop":
-        status, detail, _ = probe_codex_desktop(endpoint)
+        cx_info = inspect_codex_desktop(endpoint)
+        status = str(cx_info["status"])
+        detail = str(cx_info["detail"])
     elif kind == "antigravity_desktop":
         status, detail, _ = _probe_antigravity_desktop(endpoint)
     elif kind == "codex_cli":
@@ -503,4 +510,6 @@ def agent_dispatch(data: Path, method: str, params: Data) -> Data:
         return remove_agent(data, params)
     if method == "agent.test":
         return {"agent": test_agent(data, params)}
+    if method == "agent.startCodexDaemon":
+        return {"probe": start_codex_daemon()}
     raise ValueError("不支持的 Agent 操作")

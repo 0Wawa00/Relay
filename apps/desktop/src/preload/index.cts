@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld("relay", {
   removeAgent: (id: string) =>
     ipcRenderer.invoke("relay", "agent.remove", { id }),
   testAgent: (id: string) => ipcRenderer.invoke("relay", "agent.test", { id }),
+  startCodexDaemon: () =>
+    ipcRenderer.invoke("relay", "agent.startCodexDaemon", {}),
   listRoles: () => ipcRenderer.invoke("relay", "role.list", {}),
   configureRole: (params: unknown) =>
     ipcRenderer.invoke("relay", "role.configure", params),

@@ -20,6 +20,7 @@ const allowed = new Set([
   "agent.save",
   "agent.remove",
   "agent.test",
+  "agent.startCodexDaemon",
   "role.list",
   "role.configure",
   "role.reset",
@@ -239,8 +240,8 @@ function connect() {
       }
       return result;
     }
-    if (method === "agent.detect") {
-      return callBackend(method, params, 25000);
+    if (method === "agent.detect" || method === "agent.startCodexDaemon") {
+      return callBackend(method, params, 30000);
     }
     if (method === "chat.send") {
       const raw =

@@ -39,6 +39,7 @@ export function AgentsPanel({
   detected,
   busy,
   onDetect,
+  onStartCodexDaemon,
   onSave,
   onTest,
   onRemove,
@@ -47,6 +48,7 @@ export function AgentsPanel({
   detected: DetectedAgent[];
   busy: boolean;
   onDetect: () => Promise<void>;
+  onStartCodexDaemon?: () => Promise<void>;
   onSave: (params: {
     name: string;
     kind: AgentKind;
@@ -119,19 +121,56 @@ export function AgentsPanel({
                     <AgentStatusBadge status={item.status} />
                   </div>
                   <small>{item.detail}</small>
+                  {item.diagnostics && (
+                    <small>
+                      安装：{item.diagnostics.appInstalled ? "是" : "否"}
+                      {item.diagnostics.appVersion
+                        ? ` (${item.diagnostics.appVersion})`
+                        : ""}{" "}
+                      · 运行：{item.diagnostics.appRunning ? "是" : "否"} ·
+                      控制接口：
+                      {item.diagnostics.socketState === "present"
+                        ? "已就绪"
+                        : item.diagnostics.socketState === "dangling"
+                          ? "链接失效"
+                          : "未创建"}{" "}
+                      · 握手：{item.diagnostics.handshakeOk ? "成功" : "未通过"}
+                    </small>
+                  )}
                 </div>
-                <button
-                  disabled={busy || !item.found || exists}
-                  onClick={() =>
-                    void onSave({
-                      name: item.name,
-                      kind: item.kind,
-                      endpoint: item.endpoint,
-                    })
-                  }
-                >
-                  {exists ? "已接入" : item.found ? "确认接入" : "未检测到"}
-                </button>
+                <div className="actions">
+                  {item.kind === "codex_desktop" &&
+                    item.status !== "available" &&
+                    item.diagnostics?.canStartDaemon &&
+                    onStartCodexDaemon && (
+                      <button
+                        disabled={busy}
+                        onClick={() => void onStartCodexDaemon()}
+                      >
+                        启动官方 Daemon
+                      </button>
+                    )}
+                  <button
+                    disabled={
+                      busy ||
+                      item.status !== "available" ||
+                      exists
+                    }
+                    onClick={() =>
+                      void onSave({
+                        name: item.name,
+                        kind: item.kind,
+                        endpoint: item.endpoint,
+                      })
+                    }
+                  >
+                    {exists
+                      ? "已接入"
+                      : item.status === "available"
+                        ? "确认接入"
+                        : "未就绪"}
+                  </button>
+                </div>
               </div>
             );
           })}
