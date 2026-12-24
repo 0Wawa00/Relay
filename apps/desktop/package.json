@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "lint": "eslint src",
-    "build": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.shell.json && vite build --base=./ --outDir=ui",
+    "build": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.shell.json && tsc -p tsconfig.relayd.json && vite build --base=./ --outDir=ui",
     "test": "vitest run src"
   },
   "dependencies": {
