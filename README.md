@@ -16,8 +16,8 @@
 
 Relay 是一款面向研发者的 AI 群聊协作产品。用户可以接入已有的 Code Agent 或大模型 API，为 AI 成员分配角色，通过群聊、@ 和自主交接完成复杂研发任务，并通过手机远程管理电脑上的 AI 工作。
 
-> **当前进度 · 0.1.0 预览版（PR #14–#19 已合入 `main`）**
-> 已支持**同时自动检测本机原生桌面应用与 CLI**（`Codex 原生应用` / `Codex CLI` / `Antigravity 原生应用` / `Antigravity CLI`）及 OpenAI 兼容 API（系统安全存储加密密钥）、**创建群聊并内联创建 AI 成员与绑定角色**、**6 个系统内置基础角色 + 自定义角色**（内置角色提示词支持默认 / 增量补充 / 覆盖三种模式）、真实 `@点名` 协作、独立只读审查自动交接、真实 `git diff` 快照、暂停/终止/验收，以及全新 `R` 品牌图标。手机远程管理、Antigravity 原生窗口双向 Sidecar 消息注入、多轮真实退回返修验收与正式公证发布仍在规划/验证中。
+> **当前进度 · 0.1.0 预览版（PR #14–#28 已合入 `main`）**
+> 后台服务 `relayd` 已完成向 **TypeScript + Node.js 24（Electron 内置运行时，`node:sqlite` + 私有 Unix Domain Socket）** 的重构，不再打包独立 Python 3.12（DMG 从 **150M → 127M**，冷启动从 **750ms → 483ms**）。已支持**同时自动检测本机原生桌面应用与 CLI**（`Codex 原生应用` / `Codex CLI` / `Antigravity 原生应用` / `Antigravity CLI`）及 OpenAI 兼容 API、**创建群聊并内联创建 AI 成员与绑定角色**、**6 个系统内置基础角色 + 自定义角色**（支持全局与单群聊 **默认 / 增量补充 / 覆盖** 三种提示词模式）、真实 `@点名` 协作、独立只读审查自动交接、暂停/恢复（`chat.resume`）/终止/启动恢复（`recoverStaleRuns`）与验收。手机远程管理、Antigravity Sidecar 真机多轮联调、多轮真实退回返修验收与正式公证发布仍在规划/验证中。
 
 ## Downloads
 
@@ -46,9 +46,9 @@ xattr -dr com.apple.quarantine /Applications/Relay.app
 
 | 能力 | 状态 | 说明 |
 | :--- | :--- | :--- |
-| **Codex 原生应用（App Server）** | 握手已实测，多轮接管待 E2E | 纯标准库 RFC 6455 WebSocket 直连 `~/.codex/app-server-control/app-server-control.sock`，打包运行时已实测连接本机 Codex App Server `0.180.0`；支持持久开发线程与独立只读审查线程 |
+| **Codex 原生应用（App Server）** | 已实测真实对话返回 | Node.js RFC 6455 WebSocket 直连 `~/.codex/app-server-control/app-server-control.sock`；打包版 `Relay.app`（`node-24.24.0`）已实测连接本机 Codex App Server `0.180.0` 并返回精确 `RELAY_NATIVE_E2E_OK` |
 | **Codex CLI 接入** | 已实测通过 | 保留无头 CLI 通道；打包运行时已检测 `codex-cli 0.179.0`（`Logged in using ChatGPT`），并在隔离 Git 仓库内跑通真实修改、测试、只读审查自动交接与验收 |
-| **Antigravity 原生应用（Sidecar）** | 探测已实现，双向注入待开发 | 自动读取 `/Applications/Antigravity.app` 版本并检测 `agentapi` 与 `ANTIGRAVITY_LS_ADDRESS`；独立启动无 Sidecar 注入时诚实标为 `needs_login` |
+| **Antigravity 原生应用（Sidecar）** | 适配器已迁入，待 Sidecar 环境联调 | 已迁入 `nativeAntigravity.ts` 与 `integrations/antigravity/cancel_hook.py`，支持绑定会话、读回执与取消拦截；检测到 `Antigravity 2.42.0` 与 Sidecar `agentapi` |
 | **Antigravity CLI（`agy`）接入** | 已实现入口，待真机安装实测 | 保留 CLI 探测与路径配置；未在 `PATH` 找到 `agy` 时诚实报告不可用与提示 |
 | **OpenAI 兼容 API 接入** | 已实现，待付费端点实测 | 支持自定义 Base URL、模型名与连通性测试；API Key 使用 Electron `safeStorage` 加密存储，不写入 SQLite |
 | **建群内联建人与角色绑定** | 已实测通过 | 创建群聊时直接添加 AI 成员、绑定 Agent 与分配角色，事务持久化且重启可恢复 |
@@ -78,7 +78,7 @@ xattr -dr com.apple.quarantine /Applications/Relay.app
 
 ![桌面端通过本机管道与 relayd 通信，relayd 检查副本并把版本和复核依据存入 SQLite。虚线框标出尚未接入的能力](.github/assets/engine.svg)
 
-**每条结论都对应一个版本。** Electron、React 和 TypeScript 构建的桌面端通过受限 IPC 与 Python 后台服务 `relayd` 通信。SQLite（WAL 模式）保存任务、Agent 连接、角色配置、群聊消息与执行状态；API Key 独立保存在系统安全存储中。开发者不能自行核销审查阻塞项，评审类角色即使在覆盖提示词模式下仍强制保留结构化 JSON 结论约束。
+**每条结论都对应一个版本。** Electron、React 和 TypeScript 构建的桌面端通过受限 IPC 调用内置 Node.js `24.24.0` 运行的 `relayd`（`ELECTRON_RUN_AS_NODE=1` + 私有 `0600` Unix Domain Socket）。SQLite（`node:sqlite`，WAL 模式）保存任务、Agent 连接、角色配置、群聊消息与执行状态；API Key 独立保存在系统安全存储中，仅按目标群成员绑定的 `agentId` 解密传递。应用重启时自动通过 `recoverStaleRuns()` 收敛遗留的 `running` 任务；HTTP 调用支持 `fetch` + `AbortController` 真正中断，并支持 `chat.resume` 恢复暂停的交接流程。开发者不能自行核销审查阻塞项，评审类角色即使在覆盖提示词模式下仍强制保留结构化 JSON 结论约束。
 
 | 策略 | 如何决定下一步 | 接入计划 |
 | :--- | :--- | :--- |
@@ -89,7 +89,7 @@ xattr -dr com.apple.quarantine /Applications/Relay.app
 
 ## 从源码构建
 
-以下步骤适用于 Apple Silicon Mac。准备好 Xcode Command Line Tools、Node.js 24.x、pnpm 10.34.5 和 uv 0.12.7。打包需要 uv 安装的可迁移 Python 3.12。首次安装依赖和下载 Electron 需要联网。
+以下步骤适用于 Apple Silicon Mac。准备好 Xcode Command Line Tools、Node.js 24.x、pnpm 10.34.5 和 uv 0.12.7（仅用于离线契约检查与构建脚本，**安装包不再打包独立 Python 运行时**）。首次安装依赖和下载 Electron 需要联网。
 
 ```sh
 uv python install 3.12
